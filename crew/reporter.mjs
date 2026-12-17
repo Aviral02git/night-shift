@@ -44,7 +44,7 @@ ${filtered || 'No test output recorded.'}
 `;
 }
 
-export async function run({ target, workdir }) {
+export async function run({ target, workdir, agent = runOmegaAgent }) {
     const findings = JSON.parse(readIfExists(path.join(workdir, 'findings.json')) || '{}');
     const testsOutput = readIfExists(path.join(workdir, 'tests.txt'));
     const fixer = JSON.parse(readIfExists(path.join(workdir, 'fixer-result.json')) || '{}');
@@ -72,8 +72,8 @@ export async function run({ target, workdir }) {
         `Evidence JSON: ${JSON.stringify(evidence)}`
     ].join(' ');
 
-    const agent = runOmegaAgent({ prompt, workspace: process.cwd() });
-    const candidate = agent.stdout || '';
+    const reply = await agent({ prompt, workspace: process.cwd() });
+    const candidate = reply.stdout || '';
     const complete = REQUIRED_HEADINGS.every(h => candidate.includes(h));
 
     fs.mkdirSync(workdir, { recursive: true });

@@ -28,7 +28,7 @@ function extractJson(text) {
 // The scan itself is a deterministic tool run by the orchestrator: it is the
 // source of truth for what is duplicated. The Scout agent's job is triage, which
 // block to fix first and why. It never reports facts the tool did not produce.
-export async function run({ target, workdir }) {
+export async function run({ target, workdir, agent = runOmegaAgent }) {
     const files = walk(path.join(target, 'src'), []);
     const blocks = findDuplicateBlocks(files, { minLines: 6 });
 
@@ -51,8 +51,8 @@ export async function run({ target, workdir }) {
             'Reply with JSON only, no prose: {"pick": <index>, "why": "<20 words or less>", "risks": ["<short risk>"]}'
         ].join('\n');
 
-        const agent = runOmegaAgent({ prompt, workspace: process.cwd() });
-        const parsed = extractJson(agent.stdout);
+        const reply = await agent({ prompt, workspace: process.cwd() });
+        const parsed = extractJson(reply.stdout);
         if (parsed && Number.isInteger(parsed.pick) && parsed.pick >= 0 && parsed.pick < blocks.length) {
             triage = {
                 pick: parsed.pick,
@@ -62,10 +62,10 @@ export async function run({ target, workdir }) {
             };
         } else {
             triage.source = 'deterministic-default (agent answer unusable)';
-            triage.agentReply = (agent.stdout || '').slice(0, 400);
+            triage.agentReply = (reply.stdout || '').slice(0, 400);
         }
         fs.mkdirSync(workdir, { recursive: true });
-        fs.writeFileSync(path.join(workdir, 'scout-agent.txt'), (agent.stdout || '') + '\n', 'utf8');
+        fs.writeFileSync(path.join(workdir, 'scout-agent.txt'), (reply.stdout || '') + '\n', 'utf8');
     }
 
     const payload = {

@@ -20,8 +20,8 @@ function summaryLines(output) {
 // The Checker agent reviews the captured suite output and states a verdict and the
 // risks it sees. The orchestrator's own run stays the gate: the agent cannot make
 // a red suite green.
-export async function run({ target, workdir }) {
-    const direct = runSuite(target);
+export async function run({ target, workdir, agent = runOmegaAgent, suite = runSuite }) {
+    const direct = suite(target);
     const summary = summaryLines(direct.output);
 
     fs.mkdirSync(workdir, { recursive: true });
@@ -38,14 +38,14 @@ export async function run({ target, workdir }) {
         'RISKS: <up to three short risks, separated by semicolons>'
     ].join('\n');
 
-    let agent = runOmegaAgent({ prompt, workspace: process.cwd() });
+    let reply = await agent({ prompt, workspace: process.cwd() });
     // The model sometimes returns an empty turn; one retry, then record it and move on.
-    if (!/VERDICT:/i.test(agent.stdout || '')) {
-        agent = runOmegaAgent({ prompt, workspace: process.cwd() });
+    if (!/VERDICT:/i.test(reply.stdout || '')) {
+        reply = await agent({ prompt, workspace: process.cwd() });
     }
-    fs.writeFileSync(path.join(workdir, 'checker-agent.txt'), agent.stdout + '\n', 'utf8');
+    fs.writeFileSync(path.join(workdir, 'checker-agent.txt'), reply.stdout + '\n', 'utf8');
 
-    const verdict = /VERDICT:\s*(pass|fail)/i.exec(agent.stdout || '');
+    const verdict = /VERDICT:\s*(pass|fail)/i.exec(reply.stdout || '');
     const agentPass = verdict ? verdict[1].toLowerCase() === 'pass' : null;
     const orchestratorPass = direct.status === 0;
     const agree = agentPass === orchestratorPass;

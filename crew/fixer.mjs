@@ -21,7 +21,7 @@ function gitHead() {
 
 // The Fixer does not hand-write code. It hands a narrow task to Tirion, and Omega
 // supervises that worker run (omega subagent run --command tirion).
-export async function run({ target, workdir }) {
+export async function run({ target, workdir, worker = runTirionWorker }) {
     // A worker that starts looping must fail the pass quickly rather than eat the
     // whole night: the loop logs the failure and moves to the next target.
     const workerTimeoutMs = Number(process.env.FIXER_TIMEOUT_MS || 120000);
@@ -43,7 +43,7 @@ export async function run({ target, workdir }) {
     ].join('\n');
 
     const headBefore = gitHead();
-    const result = runTirionWorker({ task, cwd: process.cwd(), timeoutMs: workerTimeoutMs });
+    const result = await worker({ task, cwd: process.cwd(), timeoutMs: workerTimeoutMs });
     const headAfter = gitHead();
     result.headBefore = headBefore;
     result.headAfter = headAfter;
