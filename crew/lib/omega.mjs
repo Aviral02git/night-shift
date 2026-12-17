@@ -1,9 +1,27 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 // Every crew role runs through Omega. Scout, Checker and Reporter are Omega agent
 // sessions with a model and a workspace; the Fixer hands the code edit to Tirion
 // through an Omega supervised subagent run.
-export const OMEGA_BIN = process.env.OMEGA_BIN || 'omega';
+// Child processes run with a fixed PATH, so a bare "omega" or "tirion" would not be
+// found. Resolve each binary to an absolute path from known locations instead.
+export function resolveBinary(name, envVar, extraDirs = []) {
+    const fromEnv = envVar ? process.env[envVar] : null;
+    if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
+    const home = process.env.HOME || os.homedir();
+    const dirs = [...extraDirs, path.join(home, '.local', 'bin'), '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'];
+    for (const dir of dirs) {
+        const candidate = path.join(dir, name);
+        if (fs.existsSync(candidate)) return candidate;
+    }
+    return name;
+}
+
+export const OMEGA_BIN = process.env.OMEGA_BIN || resolveBinary('omega', 'OMEGA_BIN');
+export const TIRION_BIN = resolveBinary('tirion', 'TIRION_BIN');
 export const AGENT_MODEL = process.env.CREW_MODEL || 'google:gemini-3.5-flash-lite';
 
 function tail(text, limit = 4000) {
@@ -33,7 +51,7 @@ export function runOmegaAgent({ prompt, workspace, timeoutMs = 240000, spawn = s
 export function runTirionWorker({ task, cwd, timeoutMs = 300000, spawn = spawnSync }) {
     const args = [
         'subagent', 'run',
-        '--command', 'tirion',
+        '--command', TIRION_BIN,
         '--task', task,
         '--cwd', cwd,
         '--json',

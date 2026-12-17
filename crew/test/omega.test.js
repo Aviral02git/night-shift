@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runOmegaAgent, runTirionWorker } from '../lib/omega.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { runOmegaAgent, runTirionWorker, resolveBinary } from '../lib/omega.mjs';
 
 function fakeSpawn(reply) {
     const calls = [];
@@ -55,4 +58,18 @@ test('runTirionWorker reports failure when the worker status is not succeeded', 
 
     assert.equal(result.ok, false);
     assert.equal(result.workerStatus, 'failed');
+});
+
+test('resolveBinary prefers the env override, then known install locations', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-bin-'));
+    const fake = path.join(dir, 'tirion');
+    fs.writeFileSync(fake, '#!/bin/sh\n', 'utf8');
+    fs.chmodSync(fake, 0o755);
+
+    assert.equal(resolveBinary('tirion', 'TIRION_TEST_MISSING', [dir]), fake);
+    assert.equal(resolveBinary('definitely-not-installed', 'TIRION_TEST_MISSING', [dir]), 'definitely-not-installed');
+
+    process.env.TIRION_TEST_ENV = fake;
+    assert.equal(resolveBinary('tirion', 'TIRION_TEST_ENV'), fake);
+    delete process.env.TIRION_TEST_ENV;
 });
