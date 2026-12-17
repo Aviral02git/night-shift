@@ -26,5 +26,9 @@ jobs:
 
       - name: SonarQube Cloud scan
         uses: SonarSource/sonarqube-scan-action@v7
+        with:
+          # Each analysis is its own version, so "new code" means what changed
+          # since the previous analysis rather than the whole history.
+          args: -Dsonar.projectVersion=${{ github.sha }}
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
