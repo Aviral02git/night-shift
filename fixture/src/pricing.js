@@ -8,7 +8,7 @@ export function quoteTotal(lines, customerTier) {
     subtotal += line.unitPrice * line.quantity;
   }
 
-  let discountRate = discountRateFor(customerTier);
+  const discountRate = discountRateFor(customerTier);
 
   const discount = subtotal * discountRate;
   const taxable = subtotal - discount;

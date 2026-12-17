@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: invoiceTotal applies no discount for unknown tiers
+ok 1 - invoiceTotal applies no discount for unknown tiers
+  ---
+  duration_ms: 0.888291
+  type: 'test'
+  ...
+# Subtest: invoiceTotal rounds each discounted line before summing
+ok 2 - invoiceTotal rounds each discounted line before summing
+  ---
+  duration_ms: 0.210526
+  type: 'test'
+  ...
+# Subtest: round2 rounds half away from the float noise
+ok 3 - round2 rounds half away from the float noise
+  ---
+  duration_ms: 0.746317
+  type: 'test'
+  ...
+# Subtest: formatMoney prints two decimals with the currency
+ok 4 - formatMoney prints two decimals with the currency
+  ---
+  duration_ms: 0.15212
+  type: 'test'
+  ...
+# Subtest: quoteTotal applies no discount for unknown tiers
+ok 5 - quoteTotal applies no discount for unknown tiers
+  ---
+  duration_ms: 1.296461
+  type: 'test'
+  ...
+# Subtest: quoteTotal applies the gold tier discount
+ok 6 - quoteTotal applies the gold tier discount
+  ---
+  duration_ms: 0.185857
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 181.840816
