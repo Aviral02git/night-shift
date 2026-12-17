@@ -37,7 +37,11 @@ export async function run({ target, workdir }) {
         'RISKS: <up to three short risks, separated by semicolons>'
     ].join('\n');
 
-    const agent = runOmegaAgent({ prompt, workspace: process.cwd() });
+    let agent = runOmegaAgent({ prompt, workspace: process.cwd() });
+    // The model sometimes returns an empty turn; one retry, then record it and move on.
+    if (!/VERDICT:/i.test(agent.stdout || '')) {
+        agent = runOmegaAgent({ prompt, workspace: process.cwd() });
+    }
     fs.writeFileSync(path.join(workdir, 'checker-agent.txt'), agent.stdout + '\n', 'utf8');
 
     const verdict = /VERDICT:\s*(pass|fail)/i.exec(agent.stdout || '');

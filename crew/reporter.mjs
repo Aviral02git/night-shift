@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runOmegaAgent } from './lib/omega.mjs';
+import { readGate, gateLine } from './lib/gate.mjs';
 import { logLine } from './lib/state.mjs';
 
 const REQUIRED_HEADINGS = ['## Summary', '## Duplicate Blocks', '## Test Result Lines', '## Needs a human'];
@@ -13,7 +14,7 @@ function readIfExists(p) {
     }
 }
 
-function template({ blocks, testsOutput, fixerStatus }) {
+function template({ blocks, testsOutput, fixerStatus, gate }) {
     let blocksMd = '';
     for (const b of blocks) {
         const occ = (b.occurrences || []).map(o => `${o.path}:${o.startLine}`).join(', ');
@@ -28,6 +29,7 @@ function template({ blocks, testsOutput, fixerStatus }) {
 
 ## Summary
 Found ${blocks.length} duplicate blocks. Fixer status: ${fixerStatus}.
+${gateLine(gate)}
 
 ## Duplicate Blocks
 ${blocksMd}
@@ -48,6 +50,7 @@ export async function run({ target, workdir }) {
     const fixer = JSON.parse(readIfExists(path.join(workdir, 'fixer-result.json')) || '{}');
     const blocks = findings.blocks || [];
     const fixerStatus = fixer.workerStatus || fixer.status || 'not recorded';
+    const gate = readGate(workdir);
 
     const evidence = {
         duplicateBlocks: blocks.map(b => ({
@@ -55,7 +58,8 @@ export async function run({ target, workdir }) {
             at: (b.occurrences || []).map(o => `${o.path}:${o.startLine}`)
         })),
         tests: testsOutput.split('\n').filter(line => /^# (tests|pass|fail)/.test(line)),
-        fixerStatus
+        fixerStatus,
+        sonarQualityGate: gateLine(gate)
     };
 
     const prompt = [
@@ -64,6 +68,7 @@ export async function run({ target, workdir }) {
         'Reply with the markdown report only, using exactly these headings in this order:',
         '# Morning Report, then ## Summary, ## Duplicate Blocks, ## Test Result Lines, ## Needs a human.',
         'Keep it short and factual. The Fixer has already applied the extraction, so ## Needs a human is what a reviewer should check before merging, not whether to do the work.',
+        'Repeat the SonarQube quality gate line from the evidence exactly as given, in ## Summary.',
         `Evidence JSON: ${JSON.stringify(evidence)}`
     ].join(' ');
 
@@ -74,8 +79,13 @@ export async function run({ target, workdir }) {
     fs.mkdirSync(workdir, { recursive: true });
     fs.writeFileSync(path.join(workdir, 'reporter-agent.txt'), candidate + '\n', 'utf8');
 
-    const report = complete ? candidate.trim() + '\n' : template({ blocks, testsOutput, fixerStatus });
+    let report = complete ? candidate.trim() + '\n' : template({ blocks, testsOutput, fixerStatus, gate });
+    // The gate line is a fact, not a model choice: put it back if the agent dropped it.
+    const gateText = gateLine(gate);
+    if (!report.includes(gateText)) {
+        report = report.replace('## Summary', '## Summary\n' + gateText);
+    }
     fs.writeFileSync(path.join(workdir, 'morning-report.md'), report, 'utf8');
-    logLine(workdir, 'reporter', complete ? 'report written by omega agent' : 'report written by deterministic template');
+    logLine(workdir, 'reporter', `report written by ${complete ? 'omega agent' : 'deterministic template'}; ${gateLine(gate)}`);
     return { complete };
 }
