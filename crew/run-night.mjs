@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createTarget } from './workload.mjs';
-import { logLine } from './lib/state.mjs';
+import { logLine, safeEnv } from './lib/state.mjs';
 
 // Unattended night run: keeps handing the crew fresh targets until the deadline,
 // one checkpointed pass at a time, and appends every outcome to runs/night-shift.log.
@@ -27,14 +27,19 @@ let pass = 1;
 let ok = 0;
 let failed = 0;
 
+function sleepSeconds(seconds) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+}
+
 while (Date.now() < deadline) {
     const target = createTarget(opts.queue, pass);
     const workdir = path.join('runs', `pass-${String(pass).padStart(3, '0')}`);
     logLine('runs', 'night', `pass ${pass} start target=${target}`);
 
-    const result = spawnSync('node', ['crew/main.js', '--target', target, '--workdir', workdir], {
+    const result = spawnSync(process.execPath, ['crew/main.js', '--target', target, '--workdir', workdir], {
         encoding: 'utf8',
-        timeout: 15 * 60 * 1000
+        timeout: 15 * 60 * 1000,
+        env: safeEnv()
     });
 
     const out = (result.stdout || '') + (result.stderr || '');
@@ -51,7 +56,7 @@ while (Date.now() < deadline) {
 
     pass++;
     if (Date.now() + opts.pauseSeconds * 1000 < deadline) {
-        spawnSync('sleep', [String(opts.pauseSeconds)]);
+        sleepSeconds(opts.pauseSeconds);
     }
 }
 

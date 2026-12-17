@@ -2,10 +2,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runTirionWorker } from './lib/omega.mjs';
-import { logLine } from './lib/state.mjs';
+import { logLine, safeEnv } from './lib/state.mjs';
+
+// git is resolved from fixed absolute locations rather than from PATH.
+function gitBinary() {
+    for (const candidate of ['/usr/bin/git', '/usr/local/bin/git', '/opt/homebrew/bin/git']) {
+        if (fs.existsSync(candidate)) return candidate;
+    }
+    return null;
+}
 
 function gitHead() {
-    const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' });
+    const git = gitBinary();
+    if (!git) return 'unknown';
+    const r = spawnSync(git, ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8', env: safeEnv() });
     return (r.stdout || '').trim() || 'unknown';
 }
 

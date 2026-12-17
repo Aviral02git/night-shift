@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runOmegaAgent } from './lib/omega.mjs';
-import { logLine } from './lib/state.mjs';
+import { logLine, safeEnv } from './lib/state.mjs';
 
 function runSuite(target) {
-    const result = spawnSync('node', ['--test'], { cwd: target, encoding: 'utf8' });
+    // process.execPath is this exact node binary, so no PATH lookup is involved.
+    const result = spawnSync(process.execPath, ['--test'], { cwd: target, encoding: 'utf8', env: safeEnv() });
     return {
         status: result.status,
         output: (result.stdout || '') + (result.stderr || '')

@@ -1,6 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Child processes get a fixed, unwriteable PATH instead of whatever the caller had
+// in its environment, so nothing we spawn can be hijacked by a PATH entry.
+export const SAFE_PATH = '/usr/local/bin:/usr/bin:/bin';
+export function safeEnv(extra = {}) {
+    return { ...process.env, PATH: SAFE_PATH, ...extra };
+}
+
+
 export function loadState(workdir) {
     try {
         const statePath = path.join(workdir, 'state.json');
