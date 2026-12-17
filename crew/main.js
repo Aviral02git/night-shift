@@ -35,7 +35,13 @@ async function main() {
 
         try {
             const module = await import(`./${step}.mjs`);
-            await module.run({ target, workdir });
+            const result = await module.run({ target, workdir });
+            if (step === 'scout' && result && result.blockCount === 0) {
+                logLine(workdir, 'main', 'no duplicated block in this target, nothing to fix');
+                state.completed.push('scout');
+                saveState(workdir, state);
+                return;
+            }
             state.completed.push(step);
             saveState(workdir, state);
             logLine(workdir, step, 'done');

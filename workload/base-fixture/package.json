@@ -1,0 +1,10 @@
+{
+  "name": "ledger-desk-fixture",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Controlled sample app used as the read-only target for the Night Shift maintainability crew.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

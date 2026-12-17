@@ -1,34 +1,46 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { runTirionWorker } from './lib/omega.mjs';
 import { logLine } from './lib/state.mjs';
 
+function gitHead() {
+    const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' });
+    return (r.stdout || '').trim() || 'unknown';
+}
+
+// The Fixer does not hand-write code. It hands a narrow task to Tirion, and Omega
+// supervises that worker run (omega subagent run --command tirion).
 export async function run({ target, workdir }) {
     const findingsPath = path.join(workdir, 'findings.json');
     let findingsText = '';
     if (fs.existsSync(findingsPath)) {
         findingsText = fs.readFileSync(findingsPath, 'utf8');
     }
-    const prompt = `Extract the duplicated discount-tier block from findings into ${target}/src/tiers.js exporting discountRateFor(customerTier) and import it in both pricing.js and invoice.js without changing behaviour. Findings:\n${findingsText}`;
-    
-    const tirionBin = process.env.TIRION_BIN || 'tirion';
-    const result = spawnSync(tirionBin, [
-        '--prompt', prompt,
-        '--format', 'result-json',
-        '--access', 'workspace',
-        '--timeout', '85'
-    ], { encoding: 'utf8' });
 
-    const outputObj = {
-        status: result.status,
-        stdout: result.stdout,
-        stderr: result.stderr
-    };
+    const relTarget = path.relative(process.cwd(), path.resolve(target)) || '.';
+    const task = [
+        `In this workspace, extract the duplicated discount-tier block reported in the findings below into ${relTarget}/src/tiers.js,`,
+        'exporting discountRateFor(customerTier).',
+        `Then import it in both ${relTarget}/src/pricing.js and ${relTarget}/src/invoice.js without changing behaviour.`,
+        `Run \`node --test\` inside ${relTarget} and keep the suite green.`,
+        'Change only those three files. Add no comments beyond one short line per exported function.',
+        'Do not run any git command: no add, commit, stash, checkout or reset. Leave the changes in the working tree; the crew commits them.',
+        `Findings:\n${findingsText}`
+    ].join('\n');
+
+    const headBefore = gitHead();
+    const result = runTirionWorker({ task, cwd: process.cwd() });
+    const headAfter = gitHead();
+    result.headBefore = headBefore;
+    result.headAfter = headAfter;
+    result.workerCommitted = headBefore !== headAfter;
     fs.mkdirSync(workdir, { recursive: true });
-    fs.writeFileSync(path.join(workdir, 'fixer-result.json'), JSON.stringify(outputObj, null, 2), 'utf8');
-    logLine(workdir, 'fixer', String(result.status));
+    fs.writeFileSync(path.join(workdir, 'fixer-result.json'), JSON.stringify(result, null, 2), 'utf8');
+    logLine(workdir, 'fixer', `omega subagent tirion status=${result.workerStatus || result.status} session=${result.sessionId || 'n/a'} head=${headAfter}${result.workerCommitted ? ' WARNING worker moved HEAD' : ''}`);
 
-    if (result.error || result.status !== 0) {
-        throw new Error('tirion failed: ' + ((result.error && result.error.message) || result.status));
+    if (!result.ok) {
+        throw new Error('tirion worker failed: ' + (result.error || result.workerStatus || result.status));
     }
+    return result;
 }

@@ -1,15 +1,54 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { runOmegaAgent } from './lib/omega.mjs';
 import { logLine } from './lib/state.mjs';
 
-export async function run({ target, workdir }) {
+function runSuite(target) {
     const result = spawnSync('node', ['--test'], { cwd: target, encoding: 'utf8' });
-    const output = (result.stdout || '') + (result.stderr || '');
+    return {
+        status: result.status,
+        output: (result.stdout || '') + (result.stderr || '')
+    };
+}
+
+function summaryLines(output) {
+    return output.split('\n').filter(line => /^# (tests|pass|fail)/.test(line)).join('\n');
+}
+
+// The Checker agent reviews the captured suite output and states a verdict and the
+// risks it sees. The orchestrator's own run stays the gate: the agent cannot make
+// a red suite green.
+export async function run({ target, workdir }) {
+    const direct = runSuite(target);
+    const summary = summaryLines(direct.output);
+
     fs.mkdirSync(workdir, { recursive: true });
-    fs.writeFileSync(path.join(workdir, 'tests.txt'), output, 'utf8');
-    logLine(workdir, 'checker', 'exit ' + result.status);
-    if (result.status !== 0) {
-        throw new Error('tests failed');
+    fs.writeFileSync(path.join(workdir, 'tests.txt'), direct.output, 'utf8');
+
+    const prompt = [
+        'You are the Checker on a code maintainability crew.',
+        'Do not run shell commands and do not edit any file.',
+        'Evidence from the orchestrator:',
+        JSON.stringify({ exitStatus: direct.status, summary: summary }),
+        'Answer in exactly this shape and nothing else:',
+        'VERDICT: pass',
+        'COUNTS: <the # tests / # pass / # fail numbers>',
+        'RISKS: <up to three short risks, separated by semicolons>'
+    ].join('\n');
+
+    const agent = runOmegaAgent({ prompt, workspace: process.cwd() });
+    fs.writeFileSync(path.join(workdir, 'checker-agent.txt'), agent.stdout + '\n', 'utf8');
+
+    const verdict = /VERDICT:\s*(pass|fail)/i.exec(agent.stdout || '');
+    const agentPass = verdict ? verdict[1].toLowerCase() === 'pass' : null;
+    const orchestratorPass = direct.status === 0;
+    const agree = agentPass === orchestratorPass;
+
+    logLine(workdir, 'checker', `orchestrator-exit=${direct.status} agent=${agentPass === null ? 'no-verdict' : agentPass ? 'pass' : 'fail'} agreement=${agree ? 'match' : 'MISMATCH'}`);
+
+    if (!orchestratorPass) {
+        throw new Error('tests failed (orchestrator exit ' + direct.status + ')');
     }
+    return { direct, agentPass, agree };
 }
