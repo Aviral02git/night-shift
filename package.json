@@ -1,0 +1,15 @@
+{
+  "name": "night-shift",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tech Debt Night Crew: four agents that find a duplicated rule, hand the fix to Tirion, test it and report back.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test crew/test/*.test.js fixture/test/*.test.js",
+    "pass": "node crew/main.js --target fixture --workdir runs/local",
+    "night": "node crew/run-night.mjs --hours 6"
+  }
+}
