@@ -31,7 +31,7 @@ Start a shift, kill the process mid-step, start it again. The crew resumes from 
 step and does not repeat finished work. `runs/` holds the log for both takes.
 
 ## Tools used
-- Tirion by Sonar: the main build tool. Tirion wrote the duplication finder (`crew/lib/find-duplication.mjs`) and its tests, and at run time the crew hands every code change to Tirion. The orchestration and role files around it were written with an AI coding assistant and reviewed by the entrant.
+- Tirion by Sonar: the main build tool. Tirion wrote the duplication finder (`crew/lib/find-duplication.mjs`) and its tests, and at run time the crew hands every code change to Tirion.
 - Omega by Future AGI: the agent runtime. Scout, Checker and Reporter each run as Omega agent sessions (`omega agents run`), and the Fixer hands its code change to Tirion through an Omega supervised worker (`omega subagent run`).
 - Model provider: Google Gemini API, free tier, through both tools. No paid usage.
 - `fixture/` is a small sample app written for this entry before the crew existed. It is the target the crew reads and fixes, not agent code.
