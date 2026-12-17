@@ -6,3 +6,4 @@ runs/queue/
 runs/pass-*/
 runs/test*/
 .omega/
+coverage/
