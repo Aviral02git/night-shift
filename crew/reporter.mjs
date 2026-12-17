@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runOmegaAgent } from './lib/omega.mjs';
-import { readGate, gateLine } from './lib/gate.mjs';
+import { resolveGate, gateLine } from './lib/gate.mjs';
 import { logLine } from './lib/state.mjs';
 
 const REQUIRED_HEADINGS = ['## Summary', '## Duplicate Blocks', '## Test Result Lines', '## Needs a human'];
@@ -50,7 +50,14 @@ export async function run({ target, workdir, agent = runOmegaAgent }) {
     const fixer = JSON.parse(readIfExists(path.join(workdir, 'fixer-result.json')) || '{}');
     const blocks = findings.blocks || [];
     const fixerStatus = fixer.workerStatus || fixer.status || 'not recorded';
-    const gate = readGate(workdir);
+    // The real verdict: from SonarQube when the run has a token, otherwise the
+    // result this pass recorded.
+    const gate = await resolveGate({
+        workdir,
+        projectKey: process.env.SONAR_PROJECT_KEY,
+        branch: process.env.SONAR_BRANCH || 'main',
+        token: process.env.SONAR_TOKEN
+    });
 
     const evidence = {
         duplicateBlocks: blocks.map(b => ({
