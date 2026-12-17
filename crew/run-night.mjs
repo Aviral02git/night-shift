@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createTarget } from './workload.mjs';
 import { logLine, safeEnv } from './lib/state.mjs';
+import { omegaBin, tirionBin } from './lib/omega.mjs';
 
 // Unattended night run: keeps handing the crew fresh targets until the deadline,
 // one checkpointed pass at a time, and appends every outcome to runs/night-shift.log.
@@ -13,10 +14,12 @@ export function sleepSeconds(seconds) {
 }
 
 export function defaultRunPass({ target, workdir }) {
+    // The pass runs with a fixed PATH, so hand the resolved tool locations down
+    // instead of letting the child look them up.
     const result = spawnSync(process.execPath, ['crew/main.js', '--target', target, '--workdir', workdir], {
         encoding: 'utf8',
         timeout: 15 * 60 * 1000,
-        env: safeEnv()
+        env: safeEnv({ OMEGA_BIN: omegaBin(), TIRION_BIN: tirionBin() })
     });
     return { status: result.status, out: (result.stdout || '') + (result.stderr || '') };
 }

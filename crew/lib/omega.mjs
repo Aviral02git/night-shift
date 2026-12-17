@@ -7,22 +7,42 @@ import { spawnSync } from 'node:child_process';
 // sessions with a model and a workspace; the Fixer hands the code edit to Tirion
 // through an Omega supervised subagent run.
 // Child processes run with a fixed PATH, so a bare "omega" or "tirion" would not be
-// found. Resolve each binary to an absolute path from known locations instead.
+// found there. The tool binary is resolved from the environment the crew was started
+// in, in this order: an explicit override, the inherited PATH, the usual install
+// locations, then the per-shell directories version managers such as fnm create.
 export function resolveBinary(name, envVar, extraDirs = []) {
     const fromEnv = envVar ? process.env[envVar] : null;
     if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
-    const home = process.env.HOME || os.homedir();
-    const dirs = [...extraDirs, path.join(home, '.local', 'bin'), '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'];
-    for (const dir of dirs) {
+
+    const inherited = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+    for (const dir of inherited) {
         const candidate = path.join(dir, name);
         if (fs.existsSync(candidate)) return candidate;
     }
+
+    const home = process.env.HOME || os.homedir();
+    const fixed = [...extraDirs, path.join(home, '.local', 'bin'), '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'];
+    for (const dir of fixed) {
+        const candidate = path.join(dir, name);
+        if (fs.existsSync(candidate)) return candidate;
+    }
+
+    // fnm keeps one bin directory per shell under ~/.local/state/fnm_multishells.
+    const multishells = path.join(home, '.local', 'state', 'fnm_multishells');
+    if (fs.existsSync(multishells)) {
+        for (const entry of fs.readdirSync(multishells)) {
+            const candidate = path.join(multishells, entry, 'bin', name);
+            if (fs.existsSync(candidate)) return candidate;
+        }
+    }
+
     return name;
 }
 
-export const OMEGA_BIN = process.env.OMEGA_BIN || resolveBinary('omega', 'OMEGA_BIN');
-export const TIRION_BIN = resolveBinary('tirion', 'TIRION_BIN');
 export const AGENT_MODEL = process.env.CREW_MODEL || 'google:gemini-3.5-flash-lite';
+
+export const omegaBin = () => process.env.OMEGA_BIN || resolveBinary('omega', 'OMEGA_BIN');
+export const tirionBin = () => process.env.TIRION_BIN || resolveBinary('tirion', 'TIRION_BIN');
 
 function tail(text, limit = 4000) {
     if (!text) return '';
@@ -38,7 +58,7 @@ export function runOmegaAgent({ prompt, workspace, timeoutMs = 240000, spawn = s
         '--workspace', workspace,
         '--ephemeral'
     ];
-    const result = spawn(OMEGA_BIN, args, { encoding: 'utf8', timeout: timeoutMs });
+    const result = spawn(omegaBin(), args, { encoding: 'utf8', timeout: timeoutMs });
     return {
         ok: result.status === 0,
         status: result.status,
@@ -51,7 +71,7 @@ export function runOmegaAgent({ prompt, workspace, timeoutMs = 240000, spawn = s
 export function runTirionWorker({ task, cwd, timeoutMs = 300000, spawn = spawnSync }) {
     const args = [
         'subagent', 'run',
-        '--command', TIRION_BIN,
+        '--command', tirionBin(),
         '--task', task,
         '--cwd', cwd,
         '--json',
@@ -60,7 +80,7 @@ export function runTirionWorker({ task, cwd, timeoutMs = 300000, spawn = spawnSy
         '--pass-env', 'TIRION_GOOGLE_KEY',
         '--pass-env', 'GOOGLE_API_KEY'
     ];
-    const result = spawn(OMEGA_BIN, args, {
+    const result = spawn(omegaBin(), args, {
         encoding: 'utf8',
         timeout: timeoutMs + 60000,
         env: process.env

@@ -60,6 +60,39 @@ test('runTirionWorker reports failure when the worker status is not succeeded', 
     assert.equal(result.workerStatus, 'failed');
 });
 
+test('resolveBinary falls back to the inherited PATH before the fixed locations', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-path-'));
+    const fake = path.join(dir, 'omega');
+    fs.writeFileSync(fake, '#!/bin/sh\n', 'utf8');
+    fs.chmodSync(fake, 0o755);
+    const before = process.env.PATH;
+    process.env.PATH = dir;
+    try {
+        assert.equal(resolveBinary('omega', 'OMEGA_TEST_MISSING'), fake);
+    } finally {
+        process.env.PATH = before;
+    }
+});
+
+test('resolveBinary finds a binary inside an fnm multishell bin directory', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-fnm-'));
+    const shellBin = path.join(home, '.local', 'state', 'fnm_multishells', '1234_1700000000000', 'bin');
+    fs.mkdirSync(shellBin, { recursive: true });
+    const fake = path.join(shellBin, 'omega');
+    fs.writeFileSync(fake, '#!/bin/sh\n', 'utf8');
+    fs.chmodSync(fake, 0o755);
+    const beforeHome = process.env.HOME;
+    const beforePath = process.env.PATH;
+    process.env.HOME = home;
+    process.env.PATH = '/nonexistent-dir';
+    try {
+        assert.equal(resolveBinary('omega', 'OMEGA_TEST_MISSING'), fake);
+    } finally {
+        process.env.HOME = beforeHome;
+        process.env.PATH = beforePath;
+    }
+});
+
 test('resolveBinary prefers the env override, then known install locations', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-bin-'));
     const fake = path.join(dir, 'tirion');
