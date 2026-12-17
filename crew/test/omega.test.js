@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runOmegaAgent, runTirionWorker } from '../lib/omega.mjs';
+
+function fakeSpawn(reply) {
+    const calls = [];
+    const spawn = (bin, args, options) => {
+        calls.push({ bin, args, options });
+        return reply;
+    };
+    return { spawn, calls };
+}
+
+test('runOmegaAgent runs an ephemeral omega agent with the configured model', () => {
+    const { spawn, calls } = fakeSpawn({ status: 0, stdout: 'done\n', stderr: '' });
+    const result = runOmegaAgent({ prompt: 'triage this', workspace: '/tmp/ws', spawn });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.stdout, 'done');
+    assert.ok(calls[0].args.includes('agents'));
+    assert.ok(calls[0].args.includes('--ephemeral'));
+    assert.ok(calls[0].args.includes('triage this'));
+    assert.ok(calls[0].args.includes('/tmp/ws'));
+    assert.equal(calls[0].options.timeout, 240000);
+});
+
+test('runOmegaAgent reports a failed run without throwing', () => {
+    const { spawn } = fakeSpawn({ status: 2, stdout: '', stderr: 'model refused' });
+    const result = runOmegaAgent({ prompt: 'x', workspace: '/tmp/ws', spawn });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /model refused/);
+});
+
+test('runTirionWorker parses a successful subagent session', () => {
+    const payload = JSON.stringify({
+        status: 'succeeded',
+        result: { metadata: { subagentSessionId: 'subagent_session_abc' } }
+    });
+    const { spawn, calls } = fakeSpawn({ status: 0, stdout: payload, stderr: '' });
+    const result = runTirionWorker({ task: 'extract tiers', cwd: '/tmp/ws', spawn });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.sessionId, 'subagent_session_abc');
+    assert.ok(calls[0].args.includes('subagent'));
+    assert.ok(calls[0].args.includes('tirion'));
+    assert.ok(calls[0].args.includes('--pass-env'));
+});
+
+test('runTirionWorker reports failure when the worker status is not succeeded', () => {
+    const payload = JSON.stringify({ status: 'failed', result: { metadata: {} } });
+    const { spawn } = fakeSpawn({ status: 0, stdout: payload, stderr: '' });
+    const result = runTirionWorker({ task: 'x', cwd: '/tmp/ws', spawn });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.workerStatus, 'failed');
+});

@@ -11,7 +11,7 @@ function tail(text, limit = 4000) {
     return text.length > limit ? text.slice(-limit) : text;
 }
 
-export function runOmegaAgent({ prompt, workspace, timeoutMs = 240000 }) {
+export function runOmegaAgent({ prompt, workspace, timeoutMs = 240000, spawn = spawnSync }) {
     // Ephemeral: each role call is a fresh Omega agent run. Persisted sessions
     // accumulate context and start answering from memory instead of the evidence.
     const args = [
@@ -20,7 +20,7 @@ export function runOmegaAgent({ prompt, workspace, timeoutMs = 240000 }) {
         '--workspace', workspace,
         '--ephemeral'
     ];
-    const result = spawnSync(OMEGA_BIN, args, { encoding: 'utf8', timeout: timeoutMs });
+    const result = spawn(OMEGA_BIN, args, { encoding: 'utf8', timeout: timeoutMs });
     return {
         ok: result.status === 0,
         status: result.status,
@@ -30,7 +30,7 @@ export function runOmegaAgent({ prompt, workspace, timeoutMs = 240000 }) {
     };
 }
 
-export function runTirionWorker({ task, cwd, timeoutMs = 300000 }) {
+export function runTirionWorker({ task, cwd, timeoutMs = 300000, spawn = spawnSync }) {
     const args = [
         'subagent', 'run',
         '--command', 'tirion',
@@ -42,7 +42,7 @@ export function runTirionWorker({ task, cwd, timeoutMs = 300000 }) {
         '--pass-env', 'TIRION_GOOGLE_KEY',
         '--pass-env', 'GOOGLE_API_KEY'
     ];
-    const result = spawnSync(OMEGA_BIN, args, {
+    const result = spawn(OMEGA_BIN, args, {
         encoding: 'utf8',
         timeout: timeoutMs + 60000,
         env: process.env
