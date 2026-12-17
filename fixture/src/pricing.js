@@ -1,5 +1,4 @@
 import { round2, formatMoney } from "./money.js";
-import { discountRateFor } from "./tiers.js";
 
 // Quote totals for the checkout screen.
 export function quoteTotal(lines, customerTier) {
@@ -8,7 +7,16 @@ export function quoteTotal(lines, customerTier) {
     subtotal += line.unitPrice * line.quantity;
   }
 
-  const discountRate = discountRateFor(customerTier);
+  let discountRate = 0;
+  if (customerTier === "gold") {
+    discountRate = 0.15;
+  } else if (customerTier === "silver") {
+    discountRate = 0.1;
+  } else if (customerTier === "bronze") {
+    discountRate = 0.05;
+  } else {
+    discountRate = 0;
+  }
 
   const discount = subtotal * discountRate;
   const taxable = subtotal - discount;
