@@ -47,5 +47,30 @@ export function findDuplicateBlocks(filePaths, { minLines = 6 } = {}) {
       });
     }
   }
-  return result.sort((a, b) => b.lineCount - a.lineCount || a.text.localeCompare(b.text));
+
+  const sorted = result.sort((a, b) => b.lineCount - a.lineCount || a.text.localeCompare(b.text));
+
+  const filtered = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const candidate = sorted[i];
+    let isSubstring = false;
+    for (let j = 0; j < sorted.length; j++) {
+      if (i === j) continue;
+      const other = sorted[j];
+      if (other.text.includes(candidate.text)) {
+        // check if occurrence paths are the same set
+        const candPaths = new Set(candidate.occurrences.map(o => o.path));
+        const otherPaths = new Set(other.occurrences.map(o => o.path));
+        if (candPaths.size === otherPaths.size && [...candPaths].every(p => otherPaths.has(p))) {
+          isSubstring = true;
+          break;
+        }
+      }
+    }
+    if (!isSubstring) {
+      filtered.push(candidate);
+    }
+  }
+
+  return filtered;
 }
