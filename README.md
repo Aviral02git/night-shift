@@ -22,9 +22,10 @@ Start a shift, kill the process mid-step, start it again. The crew resumes from 
 step and does not repeat finished work. `runs/` holds the log for both takes.
 
 ## Tools used
-- Tirion by Sonar: main build tool, and the coding agent the crew hands work to.
-- Omega by Future AGI: the agent runtime that runs the crew and checkpoints its progress.
-<!-- Any other AI coding tool actually used during the build is listed here, as the rules require. -->
+- Tirion by Sonar: the main build tool. Every file under `crew/` was written by Tirion, and at run time the crew hands its code changes back to Tirion.
+- Omega by Future AGI: the agent runtime used to run and supervise the crew.
+- Model provider: Google Gemini API, free tier, through both tools. No paid usage.
+- `fixture/` is a small sample app written for this entry before the crew existed. It is the target the crew reads and fixes, not agent code.
 
 ## SonarQube
 Project link: <!-- added once the SonarQube Cloud project exists -->
