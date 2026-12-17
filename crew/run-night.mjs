@@ -8,7 +8,65 @@ import { logLine, safeEnv } from './lib/state.mjs';
 // one checkpointed pass at a time, and appends every outcome to runs/night-shift.log.
 // A failed pass is logged and the run moves to the next target instead of dying.
 
-function parseArgs() {
+export function sleepSeconds(seconds) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+}
+
+export function defaultRunPass({ target, workdir }) {
+    const result = spawnSync(process.execPath, ['crew/main.js', '--target', target, '--workdir', workdir], {
+        encoding: 'utf8',
+        timeout: 15 * 60 * 1000,
+        env: safeEnv()
+    });
+    return { status: result.status, out: (result.stdout || '') + (result.stderr || '') };
+}
+
+export async function runNight({
+    hours = 6,
+    queue = 'runs/queue',
+    pauseSeconds = 5,
+    now = () => Date.now(),
+    runPass = defaultRunPass,
+    sleep = sleepSeconds,
+    makeTarget = createTarget
+}) {
+    const deadline = now() + hours * 3600 * 1000;
+    fs.mkdirSync(queue, { recursive: true });
+
+    let pass = 1;
+    let ok = 0;
+    let failed = 0;
+
+    while (now() < deadline) {
+        const target = makeTarget(queue, pass);
+        const workdir = path.join('runs', `pass-${String(pass).padStart(3, '0')}`);
+        logLine('runs', 'night', `pass ${pass} start target=${target}`);
+
+        const result = runPass({ target, workdir });
+        fs.mkdirSync(workdir, { recursive: true });
+        fs.writeFileSync(path.join(workdir, 'pass-console.txt'), result.out || '', 'utf8');
+
+        if (result.status === 0) {
+            ok++;
+            logLine('runs', 'night', `pass ${pass} done`);
+        } else {
+            failed++;
+            logLine('runs', 'night', `pass ${pass} failed exit=${result.status}`);
+        }
+
+        pass++;
+        const remaining = deadline - now();
+        if (remaining <= 0) break;
+        // Always wait a little, so a clock that does not advance cannot spin the loop.
+        sleep(Math.min(pauseSeconds, Math.max(1, Math.ceil(remaining / 1000))));
+    }
+
+    logLine('runs', 'night', `night run finished passes=${pass - 1} ok=${ok} failed=${failed}`);
+    return { passes: pass - 1, ok, failed };
+}
+
+const invokedDirectly = process.argv[1] && process.argv[1].endsWith('run-night.mjs');
+if (invokedDirectly) {
     const args = process.argv.slice(2);
     const opts = { hours: 6, queue: 'runs/queue', pauseSeconds: 5 };
     for (let i = 0; i < args.length; i++) {
@@ -16,48 +74,8 @@ function parseArgs() {
         else if (args[i] === '--queue' && args[i + 1]) opts.queue = args[++i];
         else if (args[i] === '--pause-seconds' && args[i + 1]) opts.pauseSeconds = Number(args[++i]);
     }
-    return opts;
-}
-
-const opts = parseArgs();
-const deadline = Date.now() + opts.hours * 3600 * 1000;
-fs.mkdirSync(opts.queue, { recursive: true });
-
-let pass = 1;
-let ok = 0;
-let failed = 0;
-
-function sleepSeconds(seconds) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
-}
-
-while (Date.now() < deadline) {
-    const target = createTarget(opts.queue, pass);
-    const workdir = path.join('runs', `pass-${String(pass).padStart(3, '0')}`);
-    logLine('runs', 'night', `pass ${pass} start target=${target}`);
-
-    const result = spawnSync(process.execPath, ['crew/main.js', '--target', target, '--workdir', workdir], {
-        encoding: 'utf8',
-        timeout: 15 * 60 * 1000,
-        env: safeEnv()
+    runNight(opts).catch(err => {
+        console.error(err);
+        process.exit(1);
     });
-
-    const out = (result.stdout || '') + (result.stderr || '');
-    fs.mkdirSync(workdir, { recursive: true });
-    fs.writeFileSync(path.join(workdir, 'pass-console.txt'), out, 'utf8');
-
-    if (result.status === 0) {
-        ok++;
-        logLine('runs', 'night', `pass ${pass} done`);
-    } else {
-        failed++;
-        logLine('runs', 'night', `pass ${pass} failed exit=${result.status}`);
-    }
-
-    pass++;
-    if (Date.now() + opts.pauseSeconds * 1000 < deadline) {
-        sleepSeconds(opts.pauseSeconds);
-    }
 }
-
-logLine('runs', 'night', `night run finished passes=${pass - 1} ok=${ok} failed=${failed}`);
