@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { SAFE_PATH } from './state.mjs';
 
 // Every crew role runs through Omega. Scout, Checker and Reporter are Omega agent
 // sessions with a model and a workspace; the Fixer hands the code edit to Tirion
@@ -39,6 +40,20 @@ export function resolveBinary(name, envVar, extraDirs = []) {
     return name;
 }
 
+// The tool binaries and node itself live in directories that the sanitised child
+// PATH does not contain. Every child we spawn gets those directories prepended,
+// because the child resolves its own helpers (omega runs tirion) from PATH.
+export function toolPathPrefix() {
+    const dirs = [path.dirname(process.execPath), path.dirname(omegaBin()), path.dirname(tirionBin())];
+    return [...new Set(dirs.filter(dir => dir && dir !== '.'))];
+}
+
+export function toolEnv(extra = {}) {
+    const base = process.env.PATH || SAFE_PATH;
+    const combined = [...toolPathPrefix(), ...base.split(path.delimiter)].filter(Boolean);
+    return { ...process.env, PATH: [...new Set(combined)].join(path.delimiter), ...extra };
+}
+
 export const AGENT_MODEL = process.env.CREW_MODEL || 'google:gemini-3.5-flash-lite';
 
 export const omegaBin = () => process.env.OMEGA_BIN || resolveBinary('omega', 'OMEGA_BIN');
@@ -58,7 +73,7 @@ export function runOmegaAgent({ prompt, workspace, timeoutMs = 240000, spawn = s
         '--workspace', workspace,
         '--ephemeral'
     ];
-    const result = spawn(omegaBin(), args, { encoding: 'utf8', timeout: timeoutMs });
+    const result = spawn(omegaBin(), args, { encoding: 'utf8', timeout: timeoutMs, env: toolEnv() });
     return {
         ok: result.status === 0,
         status: result.status,
@@ -83,7 +98,7 @@ export function runTirionWorker({ task, cwd, timeoutMs = 300000, spawn = spawnSy
     const result = spawn(omegaBin(), args, {
         encoding: 'utf8',
         timeout: timeoutMs + 60000,
-        env: process.env
+        env: toolEnv()
     });
     let parsed = null;
     try {

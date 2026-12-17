@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runOmegaAgent, runTirionWorker, resolveBinary } from '../lib/omega.mjs';
+import { runOmegaAgent, runTirionWorker, resolveBinary, toolEnv } from '../lib/omega.mjs';
 
 function fakeSpawn(reply) {
     const calls = [];
@@ -105,4 +105,30 @@ test('resolveBinary prefers the env override, then known install locations', () 
     process.env.TIRION_TEST_ENV = fake;
     assert.equal(resolveBinary('tirion', 'TIRION_TEST_ENV'), fake);
     delete process.env.TIRION_TEST_ENV;
+});
+
+test('toolEnv puts the tool and node directories ahead of the fixed PATH', () => {
+    const env = toolEnv({ EXTRA: '1' });
+    const dirs = env.PATH.split(':');
+    assert.ok(dirs.includes(path.dirname(process.execPath)));
+    assert.equal(env.EXTRA, '1');
+    assert.ok(dirs.includes('/usr/bin') || dirs.includes('/bin'));
+    assert.equal(new Set(dirs).size, dirs.length, 'PATH entries are de-duplicated');
+});
+
+test('the tirion worker is spawned with a PATH that can find tirion', () => {
+    const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-tirion-'));
+    const tirion = path.join(binDir, 'tirion');
+    fs.writeFileSync(tirion, '#!/bin/sh\n', 'utf8');
+    fs.chmodSync(tirion, 0o755);
+    const before = process.env.TIRION_BIN;
+    process.env.TIRION_BIN = tirion;
+    try {
+        const { spawn, calls } = fakeSpawn({ status: 0, stdout: JSON.stringify({ status: 'succeeded', result: { metadata: {} } }), stderr: '' });
+        runTirionWorker({ task: 'x', cwd: '/tmp/ws', spawn });
+        assert.equal(calls[0].args[calls[0].args.indexOf('--command') + 1], tirion);
+        assert.ok(calls[0].options.env.PATH.split(':').includes(binDir), 'tirion directory is on the child PATH');
+    } finally {
+        if (before === undefined) delete process.env.TIRION_BIN; else process.env.TIRION_BIN = before;
+    }
 });
