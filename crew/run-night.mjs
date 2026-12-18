@@ -16,11 +16,12 @@ export function sleepSeconds(seconds) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
 }
 
-export function defaultRunPass({ target, workdir, timeoutMs = PASS_TIMEOUT_MS }) {
+export function defaultRunPass({ target, workdir, timeoutMs = PASS_TIMEOUT_MS, cwd = process.cwd() }) {
     fs.mkdirSync(workdir, { recursive: true });
     const consolePath = path.join(workdir, 'pass-console.txt');
     const fd = fs.openSync(consolePath, 'w');
     const child = spawn(process.execPath, ['crew/main.js', '--target', target, '--workdir', workdir], {
+        cwd,
         detached: true,
         stdio: ['ignore', fd, fd],
         env: toolEnv({ OMEGA_BIN: omegaBin(), TIRION_BIN: tirionBin() })

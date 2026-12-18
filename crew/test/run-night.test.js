@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runNight } from '../run-night.mjs';
+import { runNight, defaultRunPass } from '../run-night.mjs';
 
 function inTemp(fn) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-night-'));
@@ -69,4 +69,23 @@ test('a pass that never returns is killed by the watchdog and the night continue
         assert.match(log, /pass 2 done/);
         assert.match(log, /timed_out=1/);
     });
+});
+
+test('defaultRunPass reports a pass that exits cleanly', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-pass-'));
+    fs.mkdirSync(path.join(dir, 'crew'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'crew', 'main.js'), 'process.stdout.write("stub pass");', 'utf8');
+    const result = await defaultRunPass({ target: 'fixture', workdir: path.join(dir, 'runs', 'pass-001'), timeoutMs: 20000, cwd: dir });
+    assert.equal(result.timedOut, false);
+    assert.equal(result.status, 0);
+    assert.match(fs.readFileSync(path.join(dir, 'runs', 'pass-001', 'pass-console.txt'), 'utf8'), /stub pass/);
+});
+
+test('defaultRunPass kills a pass that hangs and reports the timeout', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-pass-'));
+    fs.mkdirSync(path.join(dir, 'crew'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'crew', 'main.js'), 'setTimeout(function () {}, 60000);', 'utf8');
+    const result = await defaultRunPass({ target: 'fixture', workdir: path.join(dir, 'runs', 'pass-001'), timeoutMs: 400, cwd: dir });
+    assert.equal(result.timedOut, true);
+    assert.ok(result.signal === 'SIGKILL' || result.status !== 0);
 });
