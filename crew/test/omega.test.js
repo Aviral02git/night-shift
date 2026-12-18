@@ -7,9 +7,12 @@ import { runOmegaAgent, runTirionWorker, resolveBinary, toolEnv } from '../lib/o
 
 function fakeSpawn(reply) {
     const calls = [];
+    // runCapture hands the child file descriptors, so the fake writes its output there.
     const spawn = (bin, args, options) => {
         calls.push({ bin, args, options });
-        return reply;
+        if (reply.stdout) fs.writeSync(options.stdio[1], reply.stdout);
+        if (reply.stderr) fs.writeSync(options.stdio[2], reply.stderr);
+        return { status: reply.status, signal: reply.signal || null, error: reply.error || null };
     };
     return { spawn, calls };
 }

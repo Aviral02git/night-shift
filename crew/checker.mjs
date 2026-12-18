@@ -1,15 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { runCapture } from './lib/proc.mjs';
 import { runOmegaAgent } from './lib/omega.mjs';
 import { logLine, safeEnv } from './lib/state.mjs';
 
 function runSuite(target) {
     // process.execPath is this exact node binary, so no PATH lookup is involved.
-    const result = spawnSync(process.execPath, ['--test'], { cwd: target, encoding: 'utf8', env: safeEnv() });
+    const result = runCapture({ bin: process.execPath, args: ['--test'], cwd: target, env: safeEnv(), timeoutMs: 180000 });
     return {
-        status: result.status,
-        output: (result.stdout || '') + (result.stderr || '')
+        status: result.timedOut ? 1 : result.status,
+        timedOut: result.timedOut,
+        output: (result.stdout || '') + (result.stderr || '') + (result.timedOut ? '\n# suite timed out after 180s\n' : '')
     };
 }
 

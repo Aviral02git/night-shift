@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { SAFE_PATH } from './state.mjs';
+import { runCapture } from './proc.mjs';
 
 // Every crew role runs through Omega. Scout, Checker and Reporter are Omega agent
 // sessions with a model and a workspace; the Fixer hands the code edit to Tirion
@@ -73,13 +74,14 @@ export function runOmegaAgent({ prompt, workspace, timeoutMs = 240000, spawn = s
         '--workspace', workspace,
         '--ephemeral'
     ];
-    const result = spawn(omegaBin(), args, { encoding: 'utf8', timeout: timeoutMs, env: toolEnv() });
+    const result = runCapture({ bin: omegaBin(), args, env: toolEnv(), timeoutMs, spawn });
     return {
-        ok: result.status === 0,
+        ok: result.status === 0 && !result.timedOut,
         status: result.status,
+        timedOut: result.timedOut,
         stdout: (result.stdout || '').trim(),
         stderr: tail(result.stderr),
-        error: result.error ? result.error.message : null
+        error: result.timedOut ? `agent run exceeded ${timeoutMs} ms` : result.error
     };
 }
 
@@ -95,17 +97,14 @@ export function runTirionWorker({ task, cwd, timeoutMs = 300000, spawn = spawnSy
         '--pass-env', 'TIRION_GOOGLE_KEY',
         '--pass-env', 'GOOGLE_API_KEY'
     ];
-    const result = spawn(omegaBin(), args, {
-        encoding: 'utf8',
-        timeout: timeoutMs + 60000,
-        env: toolEnv()
-    });
+    const result = runCapture({ bin: omegaBin(), args, env: toolEnv(), timeoutMs: timeoutMs + 60000, spawn });
     let parsed = null;
     try {
         parsed = JSON.parse(result.stdout);
     } catch {}
     return {
-        ok: result.status === 0 && parsed !== null && parsed.status === 'succeeded',
+        ok: result.status === 0 && !result.timedOut && parsed !== null && parsed.status === 'succeeded',
+        timedOut: result.timedOut,
         status: result.status,
         sessionId: parsed && parsed.result && parsed.result.metadata
             ? (parsed.result.metadata.subagentSessionId || null)
@@ -113,6 +112,6 @@ export function runTirionWorker({ task, cwd, timeoutMs = 300000, spawn = spawnSy
         workerStatus: parsed ? parsed.status : null,
         stdout: tail(result.stdout),
         stderr: tail(result.stderr),
-        error: result.error ? result.error.message : null
+        error: result.timedOut ? `tirion worker exceeded ${timeoutMs} ms` : result.error
     };
 }
