@@ -109,3 +109,81 @@ test('tirionProviderEnv passes a configured provider through and nothing else', 
         }
     }
 });
+
+test('min-interval spaces pass starts and is off by default', async () => {
+    await inTemp(async () => {
+        let clock = 0;
+        const starts = [];
+        const now = () => clock;
+        const sleep = (seconds) => { clock += seconds * 1000; };
+        const runPass = ({ workdir }) => {
+            starts.push(clock);
+            fs.mkdirSync(workdir, { recursive: true });
+            return Promise.resolve({ status: 0, out: 'ok' });
+        };
+        await runNight({ hours: 0.02, pauseSeconds: 1, minIntervalSeconds: 60, now, sleep, runPass, queue: 'q', makeTarget: (q, i) => `${q}/fixture-${i}` });
+        assert.ok(starts.length >= 2, 'more than one pass in the window');
+        for (let i = 1; i < starts.length; i++) {
+            assert.ok(starts[i] - starts[i - 1] >= 60000, `pass ${i + 1} started ${starts[i] - starts[i - 1]}ms after the last`);
+        }
+    });
+});
+
+test('a quota stop waits for the allowance instead of firing the next pass', async () => {
+    await inTemp(async () => {
+        let clock = 0;
+        const now = () => clock;
+        const waits = [];
+        const sleep = (seconds) => { waits.push(seconds); clock += seconds * 1000; };
+        const runPass = ({ workdir }) => {
+            fs.mkdirSync(workdir, { recursive: true });
+            if (workdir.endsWith('pass-001')) {
+                fs.writeFileSync(path.join(workdir, 'quota.json'), JSON.stringify({ source: 'fixer/tirion', retryAfterMs: 600000 }), 'utf8');
+                return Promise.resolve({ status: 1, out: 'quota' });
+            }
+            return Promise.resolve({ status: 0, out: 'ok' });
+        };
+        const result = await runNight({ hours: 1, pauseSeconds: 1, now, sleep, runPass, queue: 'q', makeTarget: (q, i) => `${q}/fixture-${i}` });
+        assert.equal(result.quotaWaits, 1);
+        assert.ok(waits.includes(600), `waited ${waits.join(',')}`);
+        const log = fs.readFileSync(path.join('runs', 'night-shift.log'), 'utf8');
+        assert.match(log, /pass 1 quota stop \(fixer\/tirion\), waiting 600s/);
+        assert.match(log, /quota_waits=1/);
+        assert.ok(result.ok >= 1, 'the night carried on after the wait');
+    });
+});
+
+test('a quota stop whose allowance returns after the window ends the night cleanly', async () => {
+    await inTemp(async () => {
+        let clock = 0;
+        const now = () => clock;
+        const sleep = (seconds) => { clock += seconds * 1000; };
+        const runPass = ({ workdir }) => {
+            fs.mkdirSync(workdir, { recursive: true });
+            fs.writeFileSync(path.join(workdir, 'quota.json'), JSON.stringify({ source: 'scout/omega', retryAfterMs: 16 * 3600 * 1000 }), 'utf8');
+            return Promise.resolve({ status: 1, out: 'quota' });
+        };
+        const result = await runNight({ hours: 1, pauseSeconds: 1, now, sleep, runPass, queue: 'q', makeTarget: (q, i) => `${q}/fixture-${i}` });
+        assert.equal(result.passes, 1);
+        const log = fs.readFileSync(path.join('runs', 'night-shift.log'), 'utf8');
+        assert.match(log, /allowance returns after the window ends; night ended/);
+    });
+});
+
+test('a quota error found in a pass file still backs the night off', async () => {
+    await inTemp(async () => {
+        let clock = 0;
+        const now = () => clock;
+        const sleep = (seconds) => { clock += seconds * 1000; };
+        const runPass = ({ workdir }) => {
+            fs.mkdirSync(workdir, { recursive: true });
+            // The stage died before it could record anything, but its output says why.
+            fs.writeFileSync(path.join(workdir, 'fixer-result.json'), JSON.stringify({ stdout: 'RESOURCE_EXHAUSTED: quota for this project is used up' }), 'utf8');
+            return Promise.resolve({ status: 1, out: 'failed' });
+        };
+        const result = await runNight({ hours: 1, pauseSeconds: 1, now, sleep, runPass, queue: 'q', makeTarget: (q, i) => `${q}/fixture-${i}` });
+        assert.ok(result.quotaWaits >= 1, `waited ${result.quotaWaits} times`);
+        const log = fs.readFileSync(path.join('runs', 'night-shift.log'), 'utf8');
+        assert.match(log, /quota stop \(pass\/fixer-result\.json\)/);
+    });
+});

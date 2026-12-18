@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runTirionWorker } from './lib/omega.mjs';
 import { logLine, safeEnv } from './lib/state.mjs';
+import { isQuotaText, recordQuota } from './lib/quota.mjs';
 
 // git is resolved from fixed absolute locations rather than from PATH.
 function gitBinary() {
@@ -53,6 +54,11 @@ export async function run({ target, workdir, worker = runTirionWorker }) {
     logLine(workdir, 'fixer', `omega subagent tirion status=${result.workerStatus || result.status} session=${result.sessionId || 'n/a'} head=${headAfter}${result.workerCommitted ? ' WARNING worker moved HEAD' : ''}`);
 
     if (!result.ok) {
+        const text = [result.stdout, result.stderr, result.error].filter(Boolean).join('\n');
+        if (isQuotaText(text)) {
+            recordQuota(workdir, { text, source: 'fixer/tirion' });
+            logLine(workdir, 'fixer', 'provider quota exhausted, pass recorded for the night run to pace');
+        }
         throw new Error('tirion worker failed: ' + (result.error || result.workerStatus || result.status));
     }
     return result;

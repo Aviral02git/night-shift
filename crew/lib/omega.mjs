@@ -123,8 +123,10 @@ export function runTirionWorker({ task, cwd, timeoutMs = 300000, spawn = spawnSy
             ? (parsed.result.metadata.subagentSessionId || null)
             : null,
         workerStatus: parsed ? parsed.status : null,
-        stdout: tail(result.stdout),
-        stderr: tail(result.stderr),
+        // The provider's own error sits at the end of a long subagent report, so keep
+        // enough of it that a quota message is never cut off before we read it.
+        stdout: tail(result.stdout, 24000),
+        stderr: tail(result.stderr, 8000),
         error: result.timedOut ? `tirion worker exceeded ${timeoutMs} ms` : result.error
     };
 }

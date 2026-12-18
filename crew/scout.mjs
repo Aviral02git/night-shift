@@ -3,6 +3,7 @@ import path from 'node:path';
 import { findDuplicateBlocks } from './lib/find-duplication.mjs';
 import { runOmegaAgent } from './lib/omega.mjs';
 import { logLine } from './lib/state.mjs';
+import { isQuotaText, recordQuota } from './lib/quota.mjs';
 
 function walk(dir, files) {
     if (!fs.existsSync(dir)) return files;
@@ -66,6 +67,11 @@ export async function run({ target, workdir, agent = runOmegaAgent }) {
         }
         fs.mkdirSync(workdir, { recursive: true });
         fs.writeFileSync(path.join(workdir, 'scout-agent.txt'), (reply.stdout || '') + '\n', 'utf8');
+        const agentText = [reply.stdout, reply.stderr, reply.error].filter(Boolean).join('\n');
+        if (isQuotaText(agentText)) {
+            recordQuota(workdir, { text: agentText, source: 'scout/omega' });
+            logLine(workdir, 'scout', 'provider quota exhausted on the triage call');
+        }
     }
 
     const payload = {

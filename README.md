@@ -26,6 +26,30 @@ node crew/run-night.mjs --hours 6
 ```
 This queues a fresh copy of the controlled fixture for every pass and keeps going until the deadline, one checkpointed pass at a time. Each pass appends to `runs/night-shift.log`; a failed pass is logged and the run moves to the next target instead of stopping.
 
+## Pacing the night
+```bash
+node crew/run-night.mjs --hours 6 --min-interval 210
+```
+`--min-interval` (seconds, off by default) keeps at least that long between pass starts, so the night
+spends its provider allowance evenly instead of burning it in the first hour. A pass costs about four
+model requests, and a free daily allowance is about 500, so the ceiling is roughly 125 passes a day:
+at 210 seconds a six-hour window holds about 100 pass slots and stays under it.
+
+Quota errors are handled as waiting, not as failure. When a stage reports a provider quota error, the
+pass records it in `runs/pass-NNN/quota.json` and the night run waits for the allowance the provider
+named (or `QUOTA_WAIT_MS`, 30 minutes by default, when it names none) before the next pass. If the
+allowance comes back after the window closes, the run ends cleanly and says so.
+
+The log then reads as a steady night rather than a burst:
+```
+night pass 1 start target=runs/queue/fixture-001
+pass 1 done
+pass 1 quota stop (fixer/tirion), waiting 900s before the next pass
+night run finished passes=98 ok=94 failed=4 timed_out=0 quota_waits=1
+```
+The first recorded run (18 December) was not paced: it spent its daily allowance in about forty
+minutes and then kept attempting passes it could not complete.
+
 ## The pull-the-plug test
 Start a shift, kill the process mid-step, start it again. The crew resumes from its last saved
 step and does not repeat finished work. `runs/` holds the log for both takes.

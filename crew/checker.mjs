@@ -3,6 +3,7 @@ import path from 'node:path';
 import { runCapture } from './lib/proc.mjs';
 import { runOmegaAgent } from './lib/omega.mjs';
 import { logLine, safeEnv } from './lib/state.mjs';
+import { isQuotaText, recordQuota } from './lib/quota.mjs';
 
 function runSuite(target) {
     // process.execPath is this exact node binary, so no PATH lookup is involved.
@@ -45,6 +46,11 @@ export async function run({ target, workdir, agent = runOmegaAgent, suite = runS
         reply = await agent({ prompt, workspace: process.cwd() });
     }
     fs.writeFileSync(path.join(workdir, 'checker-agent.txt'), reply.stdout + '\n', 'utf8');
+    const checkerText = [reply.stdout, reply.stderr, reply.error].filter(Boolean).join('\n');
+    if (isQuotaText(checkerText)) {
+        recordQuota(workdir, { text: checkerText, source: 'checker/omega' });
+        logLine(workdir, 'checker', 'provider quota exhausted on the review call');
+    }
 
     const verdict = /VERDICT:\s*(pass|fail)/i.exec(reply.stdout || '');
     const agentPass = verdict ? verdict[1].toLowerCase() === 'pass' : null;

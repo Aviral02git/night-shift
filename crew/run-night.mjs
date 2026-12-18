@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createTarget } from './workload.mjs';
 import { logLine } from './lib/state.mjs';
+import { readQuota, isQuotaText, recordQuota } from './lib/quota.mjs';
 import { omegaBin, tirionBin, toolEnv } from './lib/omega.mjs';
 
 // Unattended night run: keeps handing the crew fresh targets until the deadline,
@@ -11,6 +12,9 @@ import { omegaBin, tirionBin, toolEnv } from './lib/omega.mjs';
 // watchdog and stepped over too, so the night never stalls on one stage.
 
 export const PASS_TIMEOUT_MS = Number(process.env.PASS_TIMEOUT_MS || 45 * 60 * 1000);
+// How long to hold off after a provider quota error when the provider did not say
+// when the allowance comes back. Gemini's daily window is hours, so wait long.
+export const QUOTA_WAIT_MS = Number(process.env.QUOTA_WAIT_MS || 30 * 60 * 1000);
 
 export function sleepSeconds(seconds) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
@@ -53,6 +57,8 @@ export async function runNight({
     hours = 6,
     queue = 'runs/queue',
     pauseSeconds = 5,
+    minIntervalSeconds = 0,
+    quotaWaitMs = QUOTA_WAIT_MS,
     passTimeoutMs = PASS_TIMEOUT_MS,
     now = () => Date.now(),
     runPass = defaultRunPass,
@@ -66,8 +72,24 @@ export async function runNight({
     let ok = 0;
     let failed = 0;
     let timedOut = 0;
+    let quotaWaits = 0;
+    const minIntervalMs = Math.max(0, minIntervalSeconds) * 1000;
+    // When the last pass started, so the minimum interval is measured from there.
+    let lastStart = null;
 
     while (now() < deadline) {
+        if (minIntervalMs > 0 && lastStart !== null) {
+            const waitMs = lastStart + minIntervalMs - now();
+            if (waitMs > 0) {
+                const room = deadline - now();
+                if (waitMs >= room) {
+                    logLine('runs', 'night', `window ends before the next slot, night ended`);
+                    break;
+                }
+                sleep(Math.ceil(waitMs / 1000));
+            }
+        }
+        lastStart = now();
         const target = makeTarget(queue, pass);
         const workdir = path.join('runs', `pass-${String(pass).padStart(3, '0')}`);
         logLine('runs', 'night', `pass ${pass} start target=${target}`);
@@ -90,6 +112,24 @@ export async function runNight({
             logLine('runs', 'night', `pass ${pass} failed exit=${result ? result.status : 'unknown'}`);
         }
 
+        // A quota error is not the crew's fault and repeating it wastes the window:
+        // wait for the allowance the provider named, or a long default, then resume.
+        const quota = readQuota(workdir) || quotaFromPassFiles(workdir);
+        if (quota) {
+            quotaWaits++;
+            const waitMs = Math.max(quota.retryAfterMs || quotaWaitMs, 1000);
+            const waitSeconds = Math.ceil(waitMs / 1000);
+            if (now() + waitMs >= deadline) {
+                logLine('runs', 'night', `pass ${pass} quota stop (${quota.source}), allowance returns after the window ends; night ended`);
+                pass++;
+                break;
+            }
+            logLine('runs', 'night', `pass ${pass} quota stop (${quota.source}), waiting ${waitSeconds}s before the next pass`);
+            sleep(waitSeconds);
+            // The wait already served the pacing interval.
+            lastStart = null;
+        }
+
         pass++;
         const remaining = deadline - now();
         if (remaining <= 0) break;
@@ -97,8 +137,21 @@ export async function runNight({
         sleep(Math.min(pauseSeconds, Math.max(1, Math.ceil(remaining / 1000))));
     }
 
-    logLine('runs', 'night', `night run finished passes=${pass - 1} ok=${ok} failed=${failed} timed_out=${timedOut}`);
-    return { passes: pass - 1, ok, failed, timedOut };
+    logLine('runs', 'night', `night run finished passes=${pass - 1} ok=${ok} failed=${failed} timed_out=${timedOut} quota_waits=${quotaWaits}`);
+    return { passes: pass - 1, ok, failed, timedOut, quotaWaits };
+}
+
+// Stages record a quota error themselves; this is the backstop for a stage that
+// failed before it could, so the night waits instead of firing another dead pass.
+function quotaFromPassFiles(workdir) {
+    const names = ['fixer-result.json', 'scout-agent.txt', 'checker-agent.txt', 'pass-console.txt'];
+    for (const name of names) {
+        const file = path.join(workdir, name);
+        if (!fs.existsSync(file)) continue;
+        const text = fs.readFileSync(file, 'utf8');
+        if (isQuotaText(text)) return recordQuota(workdir, { text, source: `pass/${name}` });
+    }
+    return null;
 }
 
 // A pass gets the watchdog as well as its own internal timeouts: whichever fires
@@ -123,6 +176,7 @@ if (invokedDirectly) {
         if (args[i] === '--hours' && args[i + 1]) opts.hours = Number(args[++i]);
         else if (args[i] === '--queue' && args[i + 1]) opts.queue = args[++i];
         else if (args[i] === '--pause-seconds' && args[i + 1]) opts.pauseSeconds = Number(args[++i]);
+        else if (args[i] === '--min-interval' && args[i + 1]) opts.minIntervalSeconds = Number(args[++i]);
     }
     runNight(opts).catch(err => {
         console.error(err);
