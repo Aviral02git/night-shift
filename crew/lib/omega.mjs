@@ -57,6 +57,15 @@ export function toolEnv(extra = {}) {
 
 export const AGENT_MODEL = process.env.CREW_MODEL || 'google:gemini-3.5-flash-lite';
 
+// The build provider is configuration, not code: the crew reads it from the
+// environment so a different provider needs no edit and no key in the repo.
+export function tirionProviderEnv() {
+    const env = {};
+    if (process.env.CREW_PROVIDER_PROFILE) env.TIRION_BUILD_PROVIDER_PROFILE = process.env.CREW_PROVIDER_PROFILE;
+    if (process.env.CREW_BASE_MODEL) env.TIRION_BUILD_BASE_MODEL = process.env.CREW_BASE_MODEL;
+    return env;
+}
+
 export const omegaBin = () => process.env.OMEGA_BIN || resolveBinary('omega', 'OMEGA_BIN');
 export const tirionBin = () => process.env.TIRION_BIN || resolveBinary('tirion', 'TIRION_BIN');
 
@@ -95,9 +104,13 @@ export function runTirionWorker({ task, cwd, timeoutMs = 300000, spawn = spawnSy
         '--timeout-ms', String(timeoutMs),
         '--pass-env', 'TIRION_HOME',
         '--pass-env', 'TIRION_GOOGLE_KEY',
-        '--pass-env', 'GOOGLE_API_KEY'
+        '--pass-env', 'GOOGLE_API_KEY',
+        '--pass-env', 'TIRION_GROQ_KEY',
+        '--pass-env', 'GROQ_API_KEY'
     ];
-    const result = runCapture({ bin: omegaBin(), args, env: toolEnv(), timeoutMs: timeoutMs + 60000, spawn });
+    const providerEnv = tirionProviderEnv();
+    for (const name of Object.keys(providerEnv)) args.push('--pass-env', name);
+    const result = runCapture({ bin: omegaBin(), args, env: toolEnv(providerEnv), timeoutMs: timeoutMs + 60000, spawn });
     let parsed = null;
     try {
         parsed = JSON.parse(result.stdout);

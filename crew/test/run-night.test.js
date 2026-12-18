@@ -89,3 +89,23 @@ test('defaultRunPass kills a pass that hangs and reports the timeout', async () 
     assert.equal(result.timedOut, true);
     assert.ok(result.signal === 'SIGKILL' || result.status !== 0);
 });
+
+test('tirionProviderEnv passes a configured provider through and nothing else', async () => {
+    const { tirionProviderEnv } = await import('../lib/omega.mjs');
+    const saved = { ...process.env };
+    try {
+        delete process.env.CREW_PROVIDER_PROFILE;
+        delete process.env.CREW_BASE_MODEL;
+        assert.deepEqual(tirionProviderEnv(), {});
+        process.env.CREW_PROVIDER_PROFILE = 'groq';
+        process.env.CREW_BASE_MODEL = 'openai/gpt-oss-120b';
+        assert.deepEqual(tirionProviderEnv(), {
+            TIRION_BUILD_PROVIDER_PROFILE: 'groq',
+            TIRION_BUILD_BASE_MODEL: 'openai/gpt-oss-120b'
+        });
+    } finally {
+        for (const key of ['CREW_PROVIDER_PROFILE', 'CREW_BASE_MODEL']) {
+            if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
+        }
+    }
+});
