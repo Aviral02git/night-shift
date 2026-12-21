@@ -81,8 +81,10 @@ a Tirion turn needs about 11,000, so the build stops with a 413 before it starts
 Dev Tier for that model.
 
 ## SonarQube
-Project link: <!-- added once the SonarQube Cloud project exists -->
-The quality gate on `main` is the event's gate, unchanged.
+Project: https://sonarcloud.io/project/overview?id=Aviral02git_night-shift
+
+As of 21 December 2026, opened signed out: quality gate passed, all conditions OK, coverage 90.2%,
+duplicated lines 0.0%, one open issue. The quality gate on `main` is the event's gate, unchanged.
 
 ## License
 MIT. See LICENSE.
