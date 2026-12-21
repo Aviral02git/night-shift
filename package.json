@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node --test crew/test/*.test.js fixture/test/*.test.js",
-    "pass": "node crew/main.js --target fixture --workdir runs/local",
+    "pass": "node crew/main.js --target workload/base-fixture --workdir runs/local",
     "night": "node crew/run-night.mjs --hours 6"
   }
 }

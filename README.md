@@ -6,12 +6,14 @@ human can check it in the morning.
 The crew finds duplicated business rules in a codebase, hands the fix to Tirion, runs the tests,
 reads the SonarQube result, and writes a morning report. Nothing is merged automatically.
 
+This is the entry for the WeMakeDevs Night Shift hackathon, built with Tirion and Omega.
+
 ## Quickstart
 ```bash
 npm install                      # Node 22.18 or later
-cp .env.example .env             # fill in the model credentials
+cp .env.example .env             # CREW_MODEL plus your provider key
 npm test                         # crew unit tests
-node --env-file=.env crew/main.js --target ./fixture   # one night shift
+node --env-file=.env crew/main.js --target ./workload/base-fixture   # one night shift
 ```
 
 ## What the agents do
@@ -59,7 +61,8 @@ minutes and then kept attempting passes it could not complete.
 
 ## The pull-the-plug test
 Start a shift, kill the process mid-step, start it again. The crew resumes from its last saved
-step and does not repeat finished work. `runs/` holds the log for both takes.
+step and does not repeat finished work. Each pass keeps its checkpoint in `runs/pass-NNN/state.json`,
+and `crew/test/main.test.js` covers both the checkpoint and the skip of finished steps.
 
 ## Tools used
 - Tirion by Sonar: the main build tool. Tirion wrote the duplication finder (`crew/lib/find-duplication.mjs`) and its tests, and at run time the crew hands every code change to Tirion.
