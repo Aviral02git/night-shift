@@ -29,7 +29,22 @@ export async function runPipeline({ target, workdir, steps = STEPS, loadStep = n
         }
 
         const module = await loadStep(step);
-        const result = await module.run({ target, workdir });
+        let result;
+        try {
+            result = await module.run({ target, workdir });
+        } catch (err) {
+            // A blocked pass still owes the human a report: write it, then fail.
+            if (step === 'checker' && !state.completed.includes('reporter')) {
+                logLine(workdir, 'main', `checker blocked the pass (${err.message}); writing the morning report`);
+                try {
+                    const reporter = await loadStep('reporter');
+                    await reporter.run({ target, workdir });
+                } catch (reportErr) {
+                    logLine(workdir, 'main', `morning report failed: ${reportErr.message}`);
+                }
+            }
+            throw err;
+        }
         if (step === 'scout' && result && result.blockCount === 0) {
             logLine(workdir, 'main', 'no duplicated block in this target, nothing to fix');
             state.completed.push('scout');

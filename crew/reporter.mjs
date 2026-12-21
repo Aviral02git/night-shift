@@ -52,12 +52,17 @@ export async function run({ target, workdir, agent = runOmegaAgent }) {
     const fixerStatus = fixer.workerStatus || fixer.status || 'not recorded';
     // The real verdict: from SonarQube when the run has a token, otherwise the
     // result this pass recorded.
-    const gate = await resolveGate({
-        workdir,
-        projectKey: process.env.SONAR_PROJECT_KEY,
-        branch: process.env.SONAR_BRANCH || 'main',
-        token: process.env.SONAR_TOKEN
-    });
+    // The Checker already resolved the gate for this pass; reuse that verdict so the
+    // report states what blocked the pass rather than asking again.
+    const recordedGate = path.join(workdir, 'gate-result.json');
+    const gate = fs.existsSync(recordedGate)
+        ? { ...JSON.parse(fs.readFileSync(recordedGate, 'utf8')), source: 'checker gate check' }
+        : await resolveGate({
+            workdir,
+            projectKey: process.env.SONAR_PROJECT_KEY,
+            branch: process.env.SONAR_BRANCH || 'main',
+            token: process.env.SONAR_TOKEN
+        });
 
     const evidence = {
         duplicateBlocks: blocks.map(b => ({

@@ -4,6 +4,7 @@ import { runCapture } from './lib/proc.mjs';
 import { runOmegaAgent } from './lib/omega.mjs';
 import { logLine, safeEnv } from './lib/state.mjs';
 import { isQuotaText, recordQuota } from './lib/quota.mjs';
+import { resolveGate, gateLine } from './lib/gate.mjs';
 
 function runSuite(target) {
     // process.execPath is this exact node binary, so no PATH lookup is involved.
@@ -22,7 +23,7 @@ function summaryLines(output) {
 // The Checker agent reviews the captured suite output and states a verdict and the
 // risks it sees. The orchestrator's own run stays the gate: the agent cannot make
 // a red suite green.
-export async function run({ target, workdir, agent = runOmegaAgent, suite = runSuite }) {
+export async function run({ target, workdir, agent = runOmegaAgent, suite = runSuite, gate = resolveGate, env = process.env }) {
     const direct = suite(target);
     const summary = summaryLines(direct.output);
 
@@ -62,5 +63,25 @@ export async function run({ target, workdir, agent = runOmegaAgent, suite = runS
     if (!orchestratorPass) {
         throw new Error('tests failed (orchestrator exit ' + direct.status + ')');
     }
-    return { direct, agentPass, agree };
+
+    // The event's quality gate is a second, independent check: a red gate fails the
+    // pass even when the suite is green, and a gate that cannot be read fails it too
+    // rather than quietly counting as a pass.
+    const qualityGate = await gate({
+        workdir,
+        projectKey: env.SONAR_PROJECT_KEY,
+        branch: env.SONAR_BRANCH || 'main',
+        token: env.SONAR_TOKEN
+    });
+    fs.writeFileSync(path.join(workdir, 'gate-result.json'), JSON.stringify(qualityGate, null, 2), 'utf8');
+    logLine(workdir, 'checker', gateLine(qualityGate));
+
+    if (qualityGate.status === 'ERROR') {
+        const failing = (qualityGate.failedConditions || []).join('; ') || 'no condition detail';
+        throw new Error(`sonarqube gate failed on ${env.SONAR_BRANCH || 'main'}: ${failing}`);
+    }
+    if (qualityGate.error) {
+        throw new Error(`sonarqube gate could not be read: ${qualityGate.error}`);
+    }
+    return { direct, agentPass, agree, gate: qualityGate };
 }
