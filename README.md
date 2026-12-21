@@ -48,21 +48,25 @@ pass records it in `runs/pass-NNN/quota.json` and the night run waits for the al
 named (or `QUOTA_WAIT_MS`, 30 minutes by default, when it names none) before the next pass. If the
 allowance comes back after the window closes, the run ends cleanly and says so.
 
-A paced night reads as a steady night rather than a burst (example lines, not a recorded run):
-```
-night pass 1 start target=runs/queue/fixture-001
-pass 1 done
-pass 1 quota stop (fixer/tirion), waiting 900s before the next pass
-night run finished passes=98 ok=94 failed=4 timed_out=0 quota_waits=1
-```
-The six-hour run of 18 December, recorded before `--min-interval` existed, ended with:
+A paced night waits between passes, and a pass the provider refuses is logged as failed so the next one
+can wait for the allowance. The committed log predates that behaviour, so it carries the real pass lines
+and the summary but no waits. Its first lines, its last completed pass, its first failed pass and its
+summary:
 
 ```
-night run finished passes=1824 ok=54 failed=1770 timed_out=0
+2026-12-18T09:36:39.622Z night pass 1 start target=runs/queue/fixture-001
+2026-12-18T09:36:39.673Z night pass 1 done
+...
+2026-12-18T10:16:11.469Z night pass 54 done
+2026-12-18T10:16:34.993Z night pass 55 failed exit=1
+...
+2026-12-18T15:36:39.892Z night night run finished passes=1824 ok=54 failed=1770 timed_out=0
 ```
 
-That run was not paced: its 54 successful passes all landed in the first forty minutes, and after that it
-kept attempting passes it could not complete for the rest of the window.
+That run was not paced: every completed pass landed in the first forty minutes, and after that it kept
+attempting passes it could not complete for the rest of the window. Eleven of those 54 finished in under
+a second, on queue copies an earlier run had already fixed, so 43 of them did real work; the re-seed in
+`crew/workload.mjs` is what stops that happening again.
 
 ## The pull-the-plug test
 Start a shift, kill the process mid-step, start it again. The crew resumes from its last saved
