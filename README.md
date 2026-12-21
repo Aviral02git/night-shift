@@ -26,6 +26,13 @@ node crew/run-night.mjs --hours 6
 ```
 This queues a fresh copy of the controlled fixture for every pass and keeps going until the deadline, one checkpointed pass at a time. Each pass appends to `runs/night-shift.log`; a failed pass is logged and the run moves to the next target instead of stopping.
 
+`runs/night-shift.log` holds every run to date, not only one. The six-hour run of 18 December is the last
+block in the file, and its summary line is the one quoted in this README. Pass numbering restarts in each
+run, so pass numbers repeat across the file, and the file-wide totals are larger than that run's own
+summary. A failed pass records `exit=1` and nothing more: the per-pass detail, including the provider
+error behind each failure, lives in the per-pass result files under `runs/pass-NNN/`, which are not
+committed.
+
 ## Pacing the night
 ```bash
 node crew/run-night.mjs --hours 6 --min-interval 210
