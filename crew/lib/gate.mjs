@@ -48,7 +48,9 @@ export async function resolveGate({ workdir, projectKey, branch = 'main', token,
             return await fetchGate({ projectKey, branch, token, fetchImpl });
         } catch (err) {
             const recorded = readGate(workdir);
-            return { ...recorded, source: `recorded file (live fetch failed: ${err.message})` };
+            // Keep the failure itself on the result: a gate that could not be read
+            // must never look like a gate that passed.
+            return { ...recorded, error: err.message, source: `recorded file (live fetch failed: ${err.message})` };
         }
     }
     return readGate(workdir);
