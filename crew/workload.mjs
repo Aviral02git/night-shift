@@ -8,9 +8,10 @@ export const BASE_FIXTURE = path.join('workload', 'base-fixture');
 
 export function createTarget(queueDir, index) {
     const target = path.join(queueDir, `fixture-${String(index).padStart(3, '0')}`);
-    if (fs.existsSync(target)) {
-        return target;
-    }
+    // A pass fixes the copy it is given, so a queue directory left by an earlier
+    // night is already clean. Re-seed it every time: a target with nothing to fix
+    // would finish in milliseconds and log a pass that did no work.
+    fs.rmSync(target, { recursive: true, force: true });
     fs.mkdirSync(target, { recursive: true });
     copyDir(BASE_FIXTURE, target);
     return target;
