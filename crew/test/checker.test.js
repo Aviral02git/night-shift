@@ -56,3 +56,42 @@ test('checker records a disagreement when the agent verdict is missing', async (
     assert.equal(result.agentPass, null);
     assert.equal(result.agree, false);
 });
+
+const greenGate = async () => ({ status: 'OK', failedConditions: [], source: 'stub' });
+
+test('a green gate leaves the pass alone', async () => {
+    const dir = workdir();
+    const agent = async () => ({ ok: true, stdout: 'VERDICT: pass' });
+    const result = await run({ target: 'unused', workdir: dir, agent, suite: greenSuite, gate: greenGate });
+    assert.equal(result.gate.status, 'OK');
+    assert.match(fs.readFileSync(path.join(dir, 'gate-result.json'), 'utf8'), /"OK"/);
+    assert.match(fs.readFileSync(path.join(dir, 'night-shift.log'), 'utf8'), /SonarQube quality gate: OK/);
+});
+
+test('a red gate fails the pass and names the failing condition', async () => {
+    const dir = workdir();
+    const agent = async () => ({ ok: true, stdout: 'VERDICT: pass' });
+    const redGate = async () => ({
+        status: 'ERROR',
+        failedConditions: ['new_coverage: 62.1 (needs GT 80)'],
+        source: 'stub'
+    });
+    await assert.rejects(
+        () => run({ target: 'unused', workdir: dir, agent, suite: greenSuite, gate: redGate }),
+        /sonarqube gate failed on main: new_coverage: 62\.1/
+    );
+});
+
+test('a gate that cannot be read fails the pass instead of passing silently', async () => {
+    const dir = workdir();
+    const agent = async () => ({ ok: true, stdout: 'VERDICT: pass' });
+    const brokenGate = async () => ({
+        status: 'not recorded',
+        error: 'SonarQube answered 503 for the gate request',
+        source: 'recorded file (live fetch failed: SonarQube answered 503 for the gate request)'
+    });
+    await assert.rejects(
+        () => run({ target: 'unused', workdir: dir, agent, suite: greenSuite, gate: brokenGate }),
+        /sonarqube gate could not be read: SonarQube answered 503/
+    );
+});

@@ -69,3 +69,24 @@ test('runPipeline lets a failing step stop the pass', async () => {
     const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
     assert.deepEqual(state.completed, ['scout']);
 });
+
+test('a checker failure still writes the morning report before the pass fails', async () => {
+    const dir = workdir();
+    const calls = [];
+    const loadStep = async (name) => ({
+        run: async ({ workdir: d }) => {
+            calls.push(name);
+            if (name === 'checker') throw new Error('sonarqube gate failed on main: new_coverage: 62.1');
+            if (name === 'scout') return { blockCount: 1 };
+            if (name === 'reporter') fs.writeFileSync(path.join(d, 'morning-report.md'), '# Morning Report\n');
+            return {};
+        }
+    });
+    await assert.rejects(
+        () => runPipeline({ target: 'fixture', workdir: dir, loadStep }),
+        /sonarqube gate failed on main/
+    );
+    assert.deepEqual(calls, ['scout', 'fixer', 'checker', 'reporter']);
+    assert.ok(fs.existsSync(path.join(dir, 'morning-report.md')), 'report written despite the blocked pass');
+    assert.match(fs.readFileSync(path.join(dir, 'night-shift.log'), 'utf8'), /checker blocked the pass/);
+});
