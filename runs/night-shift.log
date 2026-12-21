@@ -3794,3 +3794,217 @@
 2026-12-18T15:36:32.430Z night pass 1824 start target=runs/queue/fixture-1824
 2026-12-18T15:36:34.879Z night pass 1824 failed exit=1
 2026-12-18T15:36:39.892Z night night run finished passes=1824 ok=54 failed=1770 timed_out=0
+2026-12-21T14:06:11.807Z night pass 1 start target=runs/queue/fixture-001
+2026-12-21T14:06:11.860Z night pass 1 done
+2026-12-21T14:09:41.900Z night pass 2 start target=runs/queue/fixture-002
+2026-12-21T14:09:42.056Z night pass 2 done
+2026-12-21T14:13:12.094Z night pass 3 start target=runs/queue/fixture-003
+2026-12-21T14:13:12.262Z night pass 3 done
+2026-12-21T14:13:12.262Z night pass 3 quota stop (pass/fixer-result.json), waiting 59s before the next pass
+2026-12-21T14:14:16.288Z night pass 4 start target=runs/queue/fixture-004
+2026-12-21T14:14:16.350Z night pass 4 done
+2026-12-21T14:17:46.389Z night pass 5 start target=runs/queue/fixture-005
+2026-12-21T14:17:46.550Z night pass 5 done
+2026-12-21T14:21:16.591Z night pass 6 start target=runs/queue/fixture-006
+2026-12-21T14:21:16.752Z night pass 6 done
+2026-12-21T14:24:46.796Z night pass 7 start target=runs/queue/fixture-007
+2026-12-21T14:24:46.949Z night pass 7 done
+2026-12-21T14:28:16.986Z night pass 8 start target=runs/queue/fixture-008
+2026-12-21T14:28:17.150Z night pass 8 done
+2026-12-21T14:28:17.154Z night pass 8 quota stop (pass/fixer-result.json), waiting 27s before the next pass
+2026-12-21T14:28:49.188Z night pass 9 start target=runs/queue/fixture-009
+2026-12-21T14:28:49.244Z night pass 9 done
+2026-12-21T14:32:19.288Z night pass 10 start target=runs/queue/fixture-010
+2026-12-21T14:32:19.423Z night pass 10 done
+2026-12-21T14:35:49.474Z night pass 11 start target=runs/queue/fixture-011
+2026-12-21T14:35:49.596Z night pass 11 done
+2026-12-21T14:39:19.646Z night pass 12 start target=runs/queue/fixture-012
+2026-12-21T14:39:19.825Z night pass 12 done
+2026-12-21T14:42:49.867Z night pass 13 start target=runs/queue/fixture-013
+2026-12-21T14:42:50.027Z night pass 13 done
+2026-12-21T14:46:20.072Z night pass 14 start target=runs/queue/fixture-014
+2026-12-21T14:46:20.129Z night pass 14 done
+2026-12-21T14:49:50.176Z night pass 15 start target=runs/queue/fixture-015
+2026-12-21T14:49:50.365Z night pass 15 done
+2026-12-21T14:53:20.392Z night pass 16 start target=runs/queue/fixture-016
+2026-12-21T14:53:20.525Z night pass 16 done
+2026-12-21T14:56:50.569Z night pass 17 start target=runs/queue/fixture-017
+2026-12-21T14:56:50.717Z night pass 17 done
+2026-12-21T15:00:20.755Z night pass 18 start target=runs/queue/fixture-018
+2026-12-21T15:00:20.809Z night pass 18 done
+2026-12-21T15:03:50.853Z night pass 19 start target=runs/queue/fixture-019
+2026-12-21T15:03:51.028Z night pass 19 done
+2026-12-21T15:07:21.071Z night pass 20 start target=runs/queue/fixture-020
+2026-12-21T15:07:21.258Z night pass 20 done
+2026-12-21T15:10:51.298Z night pass 21 start target=runs/queue/fixture-021
+2026-12-21T15:10:51.430Z night pass 21 done
+2026-12-21T15:14:21.477Z night pass 22 start target=runs/queue/fixture-022
+2026-12-21T15:14:21.623Z night pass 22 done
+2026-12-21T15:17:51.674Z night pass 23 start target=runs/queue/fixture-023
+2026-12-21T15:17:51.844Z night pass 23 done
+2026-12-21T15:21:21.893Z night pass 24 start target=runs/queue/fixture-024
+2026-12-21T15:21:22.077Z night pass 24 done
+2026-12-21T15:24:52.117Z night pass 25 start target=runs/queue/fixture-025
+2026-12-21T15:24:52.268Z night pass 25 done
+2026-12-21T15:28:22.310Z night pass 26 start target=runs/queue/fixture-026
+2026-12-21T15:28:22.363Z night pass 26 done
+2026-12-21T15:31:52.405Z night pass 27 start target=runs/queue/fixture-027
+2026-12-21T15:31:52.460Z night pass 27 done
+2026-12-21T15:35:22.505Z night pass 28 start target=runs/queue/fixture-028
+2026-12-21T15:35:22.562Z night pass 28 done
+2026-12-21T15:35:22.565Z night pass 28 quota stop (pass/fixer-result.json), waiting 1800s before the next pass
+2026-12-21T16:05:27.636Z night pass 29 start target=runs/queue/fixture-029
+2026-12-21T16:05:27.780Z night pass 29 done
+2026-12-21T16:05:27.782Z night pass 29 quota stop (pass/fixer-result.json), waiting 8s before the next pass
+2026-12-21T16:05:40.817Z night pass 30 start target=runs/queue/fixture-030
+2026-12-21T16:05:40.872Z night pass 30 done
+2026-12-21T16:09:10.922Z night pass 31 start target=runs/queue/fixture-031
+2026-12-21T16:09:10.979Z night pass 31 done
+2026-12-21T16:12:41.018Z night pass 32 start target=runs/queue/fixture-032
+2026-12-21T16:12:41.072Z night pass 32 done
+2026-12-21T16:12:41.073Z night pass 32 quota stop (pass/fixer-result.json), waiting 6s before the next pass
+2026-12-21T16:12:52.106Z night pass 33 start target=runs/queue/fixture-033
+2026-12-21T16:12:52.163Z night pass 33 done
+2026-12-21T16:16:22.211Z night pass 34 start target=runs/queue/fixture-034
+2026-12-21T16:16:22.362Z night pass 34 done
+2026-12-21T16:19:52.411Z night pass 35 start target=runs/queue/fixture-035
+2026-12-21T16:19:52.565Z night pass 35 done
+2026-12-21T16:19:52.566Z night pass 35 quota stop (pass/fixer-result.json), waiting 11s before the next pass
+2026-12-21T16:20:08.596Z night pass 36 start target=runs/queue/fixture-036
+2026-12-21T16:20:08.651Z night pass 36 done
+2026-12-21T16:23:38.692Z night pass 37 start target=runs/queue/fixture-037
+2026-12-21T16:23:38.849Z night pass 37 done
+2026-12-21T16:23:38.851Z night pass 37 quota stop (pass/fixer-result.json), waiting 10s before the next pass
+2026-12-21T16:23:53.878Z night pass 38 start target=runs/queue/fixture-038
+2026-12-21T16:23:53.934Z night pass 38 done
+2026-12-21T16:23:53.935Z night pass 38 quota stop (pass/fixer-result.json), waiting 14s before the next pass
+2026-12-21T16:24:12.962Z night pass 39 start target=runs/queue/fixture-039
+2026-12-21T16:24:13.012Z night pass 39 done
+2026-12-21T16:27:43.043Z night pass 40 start target=runs/queue/fixture-040
+2026-12-21T16:27:43.100Z night pass 40 done
+2026-12-21T16:31:13.146Z night pass 41 start target=runs/queue/fixture-041
+2026-12-21T16:31:13.292Z night pass 41 done
+2026-12-21T16:34:43.326Z night pass 42 start target=runs/queue/fixture-042
+2026-12-21T16:34:43.518Z night pass 42 done
+2026-12-21T16:38:13.565Z night pass 43 start target=runs/queue/fixture-043
+2026-12-21T16:38:13.720Z night pass 43 done
+2026-12-21T16:41:43.767Z night pass 44 start target=runs/queue/fixture-044
+2026-12-21T16:41:43.915Z night pass 44 done
+2026-12-21T16:45:13.958Z night pass 45 start target=runs/queue/fixture-045
+2026-12-21T16:45:14.142Z night pass 45 done
+2026-12-21T16:48:44.183Z night pass 46 start target=runs/queue/fixture-046
+2026-12-21T16:48:44.289Z night pass 46 done
+2026-12-21T16:52:14.328Z night pass 47 start target=runs/queue/fixture-047
+2026-12-21T16:52:14.590Z night pass 47 done
+2026-12-21T16:55:44.645Z night pass 48 start target=runs/queue/fixture-048
+2026-12-21T16:55:44.809Z night pass 48 done
+2026-12-21T16:59:14.854Z night pass 49 start target=runs/queue/fixture-049
+2026-12-21T16:59:15.008Z night pass 49 done
+2026-12-21T17:02:45.050Z night pass 50 start target=runs/queue/fixture-050
+2026-12-21T17:02:45.207Z night pass 50 done
+2026-12-21T17:06:15.251Z night pass 51 start target=runs/queue/fixture-051
+2026-12-21T17:06:15.393Z night pass 51 done
+2026-12-21T17:09:45.447Z night pass 52 start target=runs/queue/fixture-052
+2026-12-21T17:09:45.649Z night pass 52 done
+2026-12-21T17:13:15.691Z night pass 53 start target=runs/queue/fixture-053
+2026-12-21T17:13:15.845Z night pass 53 done
+2026-12-21T17:16:45.883Z night pass 54 start target=runs/queue/fixture-054
+2026-12-21T17:16:46.063Z night pass 54 done
+2026-12-21T17:20:16.108Z night pass 55 start target=runs/queue/fixture-055
+2026-12-21T17:20:50.533Z night pass 55 done
+2026-12-21T17:23:46.560Z night pass 56 start target=runs/queue/fixture-056
+2026-12-21T17:25:49.183Z night pass 56 failed exit=1
+2026-12-21T17:27:17.231Z night pass 57 start target=runs/queue/fixture-057
+2026-12-21T17:27:34.719Z night pass 57 done
+2026-12-21T17:30:47.769Z night pass 58 start target=runs/queue/fixture-058
+2026-12-21T17:31:11.544Z night pass 58 done
+2026-12-21T17:34:18.578Z night pass 59 start target=runs/queue/fixture-059
+2026-12-21T17:34:45.063Z night pass 59 done
+2026-12-21T17:37:49.098Z night pass 60 start target=runs/queue/fixture-060
+2026-12-21T17:38:20.872Z night pass 60 done
+2026-12-21T17:41:19.915Z night pass 61 start target=runs/queue/fixture-061
+2026-12-21T17:41:38.896Z night pass 61 done
+2026-12-21T17:44:49.945Z night pass 62 start target=runs/queue/fixture-062
+2026-12-21T17:45:10.043Z night pass 62 done
+2026-12-21T17:48:20.082Z night pass 63 start target=runs/queue/fixture-063
+2026-12-21T17:48:46.541Z night pass 63 done
+2026-12-21T17:51:50.604Z night pass 64 start target=runs/queue/fixture-064
+2026-12-21T17:52:19.305Z night pass 64 done
+2026-12-21T17:55:21.345Z night pass 65 start target=runs/queue/fixture-065
+2026-12-21T17:55:50.295Z night pass 65 done
+2026-12-21T17:58:52.342Z night pass 66 start target=runs/queue/fixture-066
+2026-12-21T17:59:10.832Z night pass 66 done
+2026-12-21T18:02:22.877Z night pass 67 start target=runs/queue/fixture-067
+2026-12-21T18:02:40.091Z night pass 67 done
+2026-12-21T18:05:53.126Z night pass 68 start target=runs/queue/fixture-068
+2026-12-21T18:06:17.087Z night pass 68 done
+2026-12-21T18:09:24.139Z night pass 69 start target=runs/queue/fixture-069
+2026-12-21T18:09:46.017Z night pass 69 done
+2026-12-21T18:12:55.063Z night pass 70 start target=runs/queue/fixture-070
+2026-12-21T18:13:48.974Z night pass 70 done
+2026-12-21T18:16:26.015Z night pass 71 start target=runs/queue/fixture-071
+2026-12-21T18:16:39.974Z night pass 71 done
+2026-12-21T18:19:57.014Z night pass 72 start target=runs/queue/fixture-072
+2026-12-21T18:20:41.793Z night pass 72 done
+2026-12-21T18:23:27.862Z night pass 73 start target=runs/queue/fixture-073
+2026-12-21T18:23:46.614Z night pass 73 done
+2026-12-21T18:26:58.680Z night pass 74 start target=runs/queue/fixture-074
+2026-12-21T18:27:42.071Z night pass 74 done
+2026-12-21T18:30:29.124Z night pass 75 start target=runs/queue/fixture-075
+2026-12-21T18:30:47.151Z night pass 75 done
+2026-12-21T18:33:59.190Z night pass 76 start target=runs/queue/fixture-076
+2026-12-21T18:34:21.596Z night pass 76 done
+2026-12-21T18:37:29.637Z night pass 77 start target=runs/queue/fixture-077
+2026-12-21T18:37:55.205Z night pass 77 done
+2026-12-21T18:41:00.255Z night pass 78 start target=runs/queue/fixture-078
+2026-12-21T18:41:40.392Z night pass 78 done
+2026-12-21T18:44:30.430Z night pass 79 start target=runs/queue/fixture-079
+2026-12-21T18:45:35.818Z night pass 79 done
+2026-12-21T18:48:00.862Z night pass 80 start target=runs/queue/fixture-080
+2026-12-21T18:48:35.426Z night pass 80 done
+2026-12-21T18:51:31.470Z night pass 81 start target=runs/queue/fixture-081
+2026-12-21T18:51:53.123Z night pass 81 done
+2026-12-21T18:55:02.192Z night pass 82 start target=runs/queue/fixture-082
+2026-12-21T18:55:20.309Z night pass 82 done
+2026-12-21T18:58:32.365Z night pass 83 start target=runs/queue/fixture-083
+2026-12-21T18:59:23.190Z night pass 83 done
+2026-12-21T19:02:03.238Z night pass 84 start target=runs/queue/fixture-084
+2026-12-21T19:02:16.755Z night pass 84 done
+2026-12-21T19:05:33.803Z night pass 85 start target=runs/queue/fixture-085
+2026-12-21T19:06:02.427Z night pass 85 done
+2026-12-21T19:09:04.468Z night pass 86 start target=runs/queue/fixture-086
+2026-12-21T19:09:18.401Z night pass 86 done
+2026-12-21T19:12:35.454Z night pass 87 start target=runs/queue/fixture-087
+2026-12-21T19:12:55.132Z night pass 87 done
+2026-12-21T19:16:06.170Z night pass 88 start target=runs/queue/fixture-088
+2026-12-21T19:16:32.725Z night pass 88 done
+2026-12-21T19:19:36.760Z night pass 89 start target=runs/queue/fixture-089
+2026-12-21T19:20:09.423Z night pass 89 done
+2026-12-21T19:23:07.514Z night pass 90 start target=runs/queue/fixture-090
+2026-12-21T19:24:05.268Z night pass 90 done
+2026-12-21T19:26:38.322Z night pass 91 start target=runs/queue/fixture-091
+2026-12-21T19:27:23.034Z night pass 91 done
+2026-12-21T19:30:09.083Z night pass 92 start target=runs/queue/fixture-092
+2026-12-21T19:30:24.410Z night pass 92 done
+2026-12-21T19:33:39.468Z night pass 93 start target=runs/queue/fixture-093
+2026-12-21T19:34:32.954Z night pass 93 done
+2026-12-21T19:37:10.001Z night pass 94 start target=runs/queue/fixture-094
+2026-12-21T19:37:45.745Z night pass 94 done
+2026-12-21T19:40:40.790Z night pass 95 start target=runs/queue/fixture-095
+2026-12-21T19:41:33.802Z night pass 95 done
+2026-12-21T19:44:10.850Z night pass 96 start target=runs/queue/fixture-096
+2026-12-21T19:44:32.713Z night pass 96 done
+2026-12-21T19:47:41.772Z night pass 97 start target=runs/queue/fixture-097
+2026-12-21T19:47:57.972Z night pass 97 done
+2026-12-21T19:51:12.023Z night pass 98 start target=runs/queue/fixture-098
+2026-12-21T19:51:33.570Z night pass 98 done
+2026-12-21T19:54:42.604Z night pass 99 start target=runs/queue/fixture-099
+2026-12-21T19:55:26.916Z night pass 99 done
+2026-12-21T19:58:12.950Z night pass 100 start target=runs/queue/fixture-100
+2026-12-21T19:58:31.906Z night pass 100 done
+2026-12-21T20:01:43.958Z night pass 101 start target=runs/queue/fixture-101
+2026-12-21T20:02:27.743Z night pass 101 done
+2026-12-21T20:05:14.808Z night pass 102 start target=runs/queue/fixture-102
+2026-12-21T20:05:23.738Z night pass 102 failed exit=1
+2026-12-21T20:05:23.740Z night pass 102 quota stop (fixer/tirion), allowance returns after the window ends; night ended
+2026-12-21T20:05:23.740Z night night run finished passes=102 ok=100 failed=2 timed_out=0 quota_waits=9
