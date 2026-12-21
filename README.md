@@ -26,14 +26,13 @@ Reporter runs as an Omega agent and writes the morning report from the recorded 
 ```bash
 node crew/run-night.mjs --hours 6
 ```
-This queues a fresh copy of the controlled fixture for every pass and keeps going until the deadline, one checkpointed pass at a time. Each pass appends to `runs/night-shift.log`; a failed pass is logged and the run moves to the next target instead of stopping.
+This queues a fresh copy of the controlled fixture for every pass and keeps going until the deadline, one checkpointed pass at a time. Each pass appends to [`runs/night-shift.log`](runs/night-shift.log); a failed pass is logged and the run moves to the next target instead of stopping.
 
 `runs/night-shift.log` holds every run to date, not only one. The six-hour run of 18 December is the last
-block in the file, and its summary line is the one quoted in this README. Pass numbering restarts in each
-run, so pass numbers repeat across the file, and the file-wide totals are larger than that run's own
-summary. A failed pass records `exit=1` and nothing more: the per-pass detail, including the provider
-error behind each failure, lives in the per-pass result files under `runs/pass-NNN/`, which are not
-committed.
+block in the file. Pass numbering restarts in each run, so pass numbers repeat across the file, and the
+file-wide totals are larger than that run's own summary. A failed pass records `exit=1` and nothing more:
+the per-pass detail, including the provider error behind each failure, lives in the per-pass result files
+under `runs/pass-NNN/`, which are not committed.
 
 ## Pacing the night
 ```bash
@@ -49,15 +48,21 @@ pass records it in `runs/pass-NNN/quota.json` and the night run waits for the al
 named (or `QUOTA_WAIT_MS`, 30 minutes by default, when it names none) before the next pass. If the
 allowance comes back after the window closes, the run ends cleanly and says so.
 
-The log then reads as a steady night rather than a burst:
+A paced night reads as a steady night rather than a burst (example lines, not a recorded run):
 ```
 night pass 1 start target=runs/queue/fixture-001
 pass 1 done
 pass 1 quota stop (fixer/tirion), waiting 900s before the next pass
 night run finished passes=98 ok=94 failed=4 timed_out=0 quota_waits=1
 ```
-The first recorded run (18 December) was not paced: it spent its daily allowance in about forty
-minutes and then kept attempting passes it could not complete.
+The six-hour run of 18 December, recorded before `--min-interval` existed, ended with:
+
+```
+night run finished passes=1824 ok=54 failed=1770 timed_out=0
+```
+
+That run was not paced: its 54 successful passes all landed in the first forty minutes, and after that it
+kept attempting passes it could not complete for the rest of the window.
 
 ## The pull-the-plug test
 Start a shift, kill the process mid-step, start it again. The crew resumes from its last saved
