@@ -28,8 +28,9 @@ node crew/run-night.mjs --hours 6
 ```
 This queues a fresh copy of the controlled fixture for every pass and keeps going until the deadline, one checkpointed pass at a time. Each pass appends to [`runs/night-shift.log`](runs/night-shift.log); a failed pass is logged and the run moves to the next target instead of stopping.
 
-`runs/night-shift.log` holds every run to date, not only one. The six-hour run of 18 December is the last
-block in the file. Pass numbering restarts in each run, so pass numbers repeat across the file, and the
+`runs/night-shift.log` holds every run to date, not only one, oldest first. The six-hour run of
+21 December is the last block in the file and the one quoted first below; the run of 18 December is the
+block before it. Pass numbering restarts in each run, so pass numbers repeat across the file, and the
 file-wide totals are larger than that run's own summary. A failed pass records `exit=1` and nothing more:
 the per-pass detail, including the provider error behind each failure, lives in the per-pass result files
 under `runs/pass-NNN/`, which are not committed.
@@ -48,10 +49,25 @@ pass records it in `runs/pass-NNN/quota.json` and the night run waits for the al
 named (or `QUOTA_WAIT_MS`, 30 minutes by default, when it names none) before the next pass. If the
 allowance comes back after the window closes, the run ends cleanly and says so.
 
-A paced night waits between passes, and a pass the provider refuses is logged as failed so the next one
-can wait for the allowance. The committed log predates that behaviour, so it carries the real pass lines
-and the summary but no waits. Its first lines, its last completed pass, its first failed pass and its
-summary:
+### The two recorded runs
+
+The paced run of 21 December, six hours at `--min-interval 210`:
+
+```
+2026-12-21T14:06:11.807Z night pass 1 start target=runs/queue/fixture-001
+...
+2026-12-21T20:05:23.740Z night pass 102 quota stop (fixer/tirion), allowance returns after the window ends; night ended
+2026-12-21T20:05:23.740Z night night run finished passes=102 ok=100 failed=2 timed_out=0 quota_waits=9
+```
+
+102 passes attempted, 100 logged as completed, 2 failed, none timed out, and nine waits for the
+provider's allowance instead of a burst of failures. Forty-six of those 100 did real work. The other 54
+skipped every stage in under a second: their pass directories were left from the 18 December run and
+their checkpoints still said the work was done. Re-seeding the queue fixed the target copy; the pass
+checkpoint needs the same treatment, and that is the next change.
+
+The run of 18 December, recorded before any pacing, for comparison. Its first lines, its last completed
+pass, its first failed pass and its summary:
 
 ```
 2026-12-18T09:36:39.622Z night pass 1 start target=runs/queue/fixture-001
@@ -64,9 +80,8 @@ summary:
 ```
 
 That run was not paced: every completed pass landed in the first forty minutes, and after that it kept
-attempting passes it could not complete for the rest of the window. Eleven of those 54 finished in under
-a second, on queue copies an earlier run had already fixed, so 43 of them did real work; the re-seed in
-`crew/workload.mjs` is what stops that happening again.
+attempting passes it could not complete for the rest of the window. Eleven of its 54 finished in under a
+second, on queue copies an earlier run had already fixed, so 43 of them did real work.
 
 ## The pull-the-plug test
 Start a shift, kill the process mid-step, start it again. The crew resumes from its last saved
