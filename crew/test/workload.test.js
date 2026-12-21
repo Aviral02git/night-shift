@@ -15,10 +15,20 @@ test('createTarget copies the base fixture into a padded target folder', () => {
     assert.ok(fs.existsSync(path.join(target, 'test', 'pricing.test.js')));
 });
 
-test('createTarget leaves an existing target alone', () => {
+
+test('createTarget re-seeds a queue directory left by an earlier night', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { createTarget } = await import('../workload.mjs');
     const queue = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-queue-'));
-    const target = createTarget(queue, 1);
-    fs.writeFileSync(path.join(target, 'src', 'pricing.js'), '// edited by the crew\n', 'utf8');
-    createTarget(queue, 1);
-    assert.equal(fs.readFileSync(path.join(target, 'src', 'pricing.js'), 'utf8'), '// edited by the crew\n');
+
+    const first = createTarget(queue, 1);
+    const fixedFile = path.join(first, 'src', 'tiers.js');
+    fs.writeFileSync(fixedFile, '// the previous night already fixed this copy\n', 'utf8');
+
+    const second = createTarget(queue, 1);
+    assert.equal(second, first);
+    assert.ok(!fs.existsSync(fixedFile), 'the fixed copy from the earlier night was cleared');
+    assert.ok(fs.existsSync(path.join(second, 'src', 'pricing.js')), 'fresh fixture copied in');
 });
