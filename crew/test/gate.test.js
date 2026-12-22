@@ -68,8 +68,17 @@ test('fetchGate asks the API for the branch verdict and summarises it', async ()
     assert.equal(seen[0].options.headers.Authorization, 'Bearer t');
 });
 
-test('fetchGate refuses to run without a token and reports a bad answer', async () => {
-    await assert.rejects(() => fetchGate({ projectKey: 'p', token: '' }), /needs a token/);
+test('fetchGate reads a public project without a token and reports a bad answer', async () => {
+    const seen = [];
+    const fetchImpl = async (url, options) => {
+        seen.push({ url, options });
+        return { ok: true, json: async () => ({ projectStatus: { status: 'OK', conditions: [] } }) };
+    };
+    const gate = await fetchGate({ projectKey: 'public-project', fetchImpl });
+    assert.equal(gate.status, 'OK');
+    assert.deepEqual(seen[0].options.headers, {});
+
+    await assert.rejects(() => fetchGate({ fetchImpl }), /needs a projectKey/);
     const failing = async () => ({ ok: false, status: 401 });
     await assert.rejects(() => fetchGate({ projectKey: 'p', token: 't', fetchImpl: failing }), /answered 401/);
 });
