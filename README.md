@@ -1,4 +1,5 @@
 # Night Shift - Tech Debt Night Crew
+[![Listed in ToolIndex](https://toolindex.org/badges/night-shift.svg)](https://toolindex.org/tools/night-shift/)
 
 One maintainability chore, done overnight by a small team of agents, with the work left where a
 human can check it in the morning.
