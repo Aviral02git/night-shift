@@ -1,10 +1,11 @@
 # Morning Report
 
 ## Summary
-Found 1 duplicate blocks. Fixer status: 0.
+Found 1 duplicate blocks. Fixer status: succeeded.
+SonarQube quality gate: not recorded (no sonar-gate.json in this pass)
 
 ## Duplicate Blocks
-- Block (10 lines) at fixture/src/invoice.js:8, fixture/src/pricing.js:10:
+- Block (10 lines) at runs/queue/fixture-101/src/invoice.js:8, runs/queue/fixture-101/src/pricing.js:10:
 ```js
   let discountRate = 0;
   if (customerTier === "gold") {
@@ -27,4 +28,4 @@ Found 1 duplicate blocks. Fixer status: 0.
 ```
 
 ## Needs a human
-- Review extracted tiers module integration and ensure correctness across all edge cases.
+- Review the extracted tiers module and confirm behaviour is unchanged.
