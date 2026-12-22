@@ -9,17 +9,27 @@ export const SONAR_HOST = process.env.SONAR_HOST_URL || 'https://sonarcloud.io';
 
 export function summarise(projectStatus) {
     const status = String(projectStatus.status || 'unknown').toUpperCase();
+    const conditions = (projectStatus.conditions || []).map(c => ({
+        metricKey: c.metricKey,
+        status: c.status ? String(c.status).toUpperCase() : 'UNKNOWN',
+        actualValue: c.actualValue,
+        comparator: c.comparator,
+        errorThreshold: c.errorThreshold
+    }));
     const failed = (projectStatus.conditions || [])
         .filter(c => c.status && String(c.status).toUpperCase() === 'ERROR')
         .map(c => `${c.metricKey}: ${c.actualValue} (needs ${c.comparator || ''} ${c.errorThreshold || ''})`.trim());
-    return { status, failedConditions: failed, analysedAt: projectStatus.analysedAt || null };
+    // Keep every condition, not only the failures: the morning report names what
+    // the gate actually checked, so a reader can see it was more than a status word.
+    return { status, conditions, failedConditions: failed, analysedAt: projectStatus.analysedAt || null };
 }
 
 export async function fetchGate({ projectKey, branch = 'main', token, host = SONAR_HOST, fetchImpl = globalThis.fetch }) {
     if (!projectKey) throw new Error('fetchGate needs a projectKey');
-    if (!token) throw new Error('fetchGate needs a token');
     const url = `${host}/api/qualitygates/project_status?projectKey=${encodeURIComponent(projectKey)}&branch=${encodeURIComponent(branch)}`;
-    const response = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` } });
+    // A public project answers without a token, so a crew running from a fresh
+    // clone still reads the real verdict. The token is used when the run has one.
+    const response = await fetchImpl(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!response.ok) {
         throw new Error(`SonarQube answered ${response.status} for the gate request`);
     }
@@ -43,7 +53,7 @@ export function readGate(workdir) {
 // Live verdict when the run has a token, recorded verdict otherwise. A failed
 // fetch is reported as such, never silently downgraded to a pass.
 export async function resolveGate({ workdir, projectKey, branch = 'main', token, fetchImpl } = {}) {
-    if (projectKey && token) {
+    if (projectKey) {
         try {
             return await fetchGate({ projectKey, branch, token, fetchImpl });
         } catch (err) {
