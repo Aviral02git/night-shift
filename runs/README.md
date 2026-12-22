@@ -8,3 +8,13 @@
 ```
 
 A resumed run appends to the same file and never rewrites earlier lines.
+
+## morning-report.md
+
+`morning-report.md` is the Reporter's own output, copied verbatim. It is the report from the last
+completed pass of the 21 December run (pass 101, 20:02 UTC), so it describes one pass rather than
+summarising the night. The Reporter writes one report per pass, into that pass's own directory, and
+those per-pass directories are not committed.
+
+Until this copy, the file held the report from a controlled pipeline check rather than from a real
+night.
