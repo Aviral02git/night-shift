@@ -16,6 +16,14 @@ export const PASS_TIMEOUT_MS = Number(process.env.PASS_TIMEOUT_MS || 45 * 60 * 1
 // when the allowance comes back. Gemini's daily window is hours, so wait long.
 export const QUOTA_WAIT_MS = Number(process.env.QUOTA_WAIT_MS || 30 * 60 * 1000);
 
+// Every night gets its own pass directory namespace. A checkpoint belongs to the
+// run that wrote it: a restart of the same run resumes, a new night starts clean.
+export function newRunId(at = new Date()) {
+    const stamp = at.toISOString().replace(/[:.]/g, '-').replace('Z', '');
+    const suffix = Math.random().toString(36).slice(2, 6);
+    return `run-${stamp}-${suffix}`;
+}
+
 export function sleepSeconds(seconds) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
 }
@@ -59,6 +67,7 @@ export async function runNight({
     pauseSeconds = 5,
     minIntervalSeconds = 0,
     quotaWaitMs = QUOTA_WAIT_MS,
+    runId = process.env.CREW_RUN_ID || newRunId(),
     passTimeoutMs = PASS_TIMEOUT_MS,
     now = () => Date.now(),
     runPass = defaultRunPass,
@@ -68,6 +77,7 @@ export async function runNight({
     const deadline = now() + hours * 3600 * 1000;
     fs.mkdirSync(queue, { recursive: true });
 
+    logLine('runs', 'night', `run ${runId} start hours=${hours} min_interval=${minIntervalSeconds}s`);
     let pass = 1;
     let ok = 0;
     let failed = 0;
@@ -91,7 +101,7 @@ export async function runNight({
         }
         lastStart = now();
         const target = makeTarget(queue, pass);
-        const workdir = path.join('runs', `pass-${String(pass).padStart(3, '0')}`);
+        const workdir = path.join('runs', runId, `pass-${String(pass).padStart(3, '0')}`);
         logLine('runs', 'night', `pass ${pass} start target=${target}`);
 
         const result = await withWatchdog(() => runPass({ target, workdir, timeoutMs: passTimeoutMs }), passTimeoutMs);
@@ -137,8 +147,8 @@ export async function runNight({
         sleep(Math.min(pauseSeconds, Math.max(1, Math.ceil(remaining / 1000))));
     }
 
-    logLine('runs', 'night', `night run finished passes=${pass - 1} ok=${ok} failed=${failed} timed_out=${timedOut} quota_waits=${quotaWaits}`);
-    return { passes: pass - 1, ok, failed, timedOut, quotaWaits };
+    logLine('runs', 'night', `night run finished passes=${pass - 1} ok=${ok} failed=${failed} timed_out=${timedOut} quota_waits=${quotaWaits} run=${runId}`);
+    return { passes: pass - 1, ok, failed, timedOut, quotaWaits, runId };
 }
 
 // Stages record a quota error themselves; this is the backstop for a stage that
@@ -177,6 +187,7 @@ if (invokedDirectly) {
         else if (args[i] === '--queue' && args[i + 1]) opts.queue = args[++i];
         else if (args[i] === '--pause-seconds' && args[i + 1]) opts.pauseSeconds = Number(args[++i]);
         else if (args[i] === '--min-interval' && args[i + 1]) opts.minIntervalSeconds = Number(args[++i]);
+        else if (args[i] === '--run-id' && args[i + 1]) opts.runId = args[++i];
     }
     runNight(opts).catch(err => {
         console.error(err);
