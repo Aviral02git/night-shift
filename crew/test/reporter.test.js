@@ -3,55 +3,198 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { run } from '../reporter.mjs';
+import { run, diffAgainstBase, testCounts } from '../reporter.mjs';
 
-const headings = '# Morning Report\n\n## Summary\nClean.\n\n## Duplicate Blocks\nNone.\n\n## Test Result Lines\n6 pass.\n\n## Needs a human\n- Review the extraction.\n';
+const LADDER = [
+    'let discountRate = 0;',
+    'if (customerTier === "gold") {',
+    '  discountRate = 0.15;',
+    '} else if (customerTier === "silver") {',
+    '  discountRate = 0.1;',
+    '} else {',
+    '  discountRate = 0;',
+    '}'
+].join('\n');
 
-function setup({ gate, agentOutput }) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-reporter-'));
-    fs.writeFileSync(path.join(dir, 'findings.json'), JSON.stringify({
+const TIERS = ['export function discountRateFor(customerTier) {', '  let discountRate = 0;', '  return discountRate;', '}'].join('\n');
+
+function workspace({ gate, agentOutput, quota, fixer = {} } = {}) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-reporter-'));
+    const base = path.join(root, 'base');
+    const target = path.join(root, 'target');
+    const workdir = path.join(root, 'runs', 'run-2026-12-22T00-00-00-000Z-abcd', 'pass-101');
+    for (const dir of [path.join(base, 'src'), path.join(target, 'src'), workdir]) fs.mkdirSync(dir, { recursive: true });
+
+    fs.writeFileSync(path.join(base, 'src', 'pricing.js'), `${LADDER}\nexport const x = 1;\n`, 'utf8');
+    fs.writeFileSync(path.join(base, 'src', 'invoice.js'), `${LADDER}\nexport const y = 2;\n`, 'utf8');
+    fs.writeFileSync(path.join(target, 'src', 'tiers.js'), TIERS + '\n', 'utf8');
+    fs.writeFileSync(path.join(target, 'src', 'pricing.js'), "import { discountRateFor } from './tiers.js';\nexport const x = 1;\n", 'utf8');
+    fs.writeFileSync(path.join(target, 'src', 'invoice.js'), "import { discountRateFor } from './tiers.js';\nexport const y = 2;\n", 'utf8');
+
+    fs.writeFileSync(path.join(workdir, 'findings.json'), JSON.stringify({
         blockCount: 1,
-        blocks: [{ lineCount: 10, occurrences: [{ path: 'src/pricing.js', startLine: 10 }], text: 'block' }]
+        blocks: [{
+            lineCount: 8,
+            text: LADDER,
+            occurrences: [
+                { path: path.join(target, 'src', 'invoice.js'), startLine: 1 },
+                { path: path.join(target, 'src', 'pricing.js'), startLine: 1 }
+            ]
+        }],
+        triage: { pick: 0, why: 'the largest duplicate block', risks: ['tier edge cases'], source: 'omega-agent' }
     }), 'utf8');
-    fs.writeFileSync(path.join(dir, 'tests.txt'), '# tests 6\n# pass 6\n# fail 0\n', 'utf8');
-    fs.writeFileSync(path.join(dir, 'fixer-result.json'), JSON.stringify({ workerStatus: 'succeeded' }), 'utf8');
-    if (gate !== undefined) {
-        fs.writeFileSync(path.join(dir, 'sonar-gate.json'), gate, 'utf8');
-    }
-    const agent = async () => ({ ok: true, stdout: agentOutput });
-    return { dir, agent };
+    fs.writeFileSync(path.join(workdir, 'tests.txt'), '# tests 6\n# suites 0\n# pass 6\n# fail 0\n# cancelled 0\n# duration_ms 12.5\n', 'utf8');
+    fs.writeFileSync(path.join(workdir, 'checker-agent.txt'), 'VERDICT: pass\nCOUNTS: 6 6 0\nRISKS: edge cases\n', 'utf8');
+    fs.writeFileSync(path.join(workdir, 'fixer-result.json'), JSON.stringify({
+        workerStatus: 'succeeded',
+        sessionId: 'subagent_session_abc123',
+        headBefore: 'a983d42',
+        headAfter: 'a983d42',
+        ...fixer
+    }), 'utf8');
+    fs.writeFileSync(path.join(workdir, 'state.json'), JSON.stringify({ completed: ['scout', 'fixer', 'checker', 'reporter'] }), 'utf8');
+    fs.writeFileSync(path.join(workdir, 'night-shift.log'), [
+        '2026-12-22T00:01:00.000Z scout 1 duplicate blocks, triage=omega-agent, pick=0',
+        '2026-12-22T00:01:01.000Z fixer omega subagent tirion status=succeeded session=subagent_session_abc123',
+        '2026-12-22T00:01:30.000Z checker orchestrator-exit=0 agent=pass agreement=match',
+        '2026-12-22T00:01:31.000Z checker SonarQube quality gate: OK [sonarqube-api]'
+    ].join('\n') + '\n', 'utf8');
+    if (gate !== undefined) fs.writeFileSync(path.join(workdir, 'gate-result.json'), JSON.stringify(gate), 'utf8');
+    if (quota) fs.writeFileSync(path.join(workdir, 'quota.json'), JSON.stringify(quota), 'utf8');
+
+    const agent = async () => ({ ok: true, stdout: agentOutput === undefined ? '' : agentOutput });
+    return { root, base, target, workdir, agent };
 }
 
-test('reporter uses the agent report and forces the gate line back in', async () => {
-    const gate = JSON.stringify({ projectStatus: { status: 'OK', conditions: [] } });
-    const { dir, agent } = setup({ gate, agentOutput: headings });
+const GOOD_ANSWER = JSON.stringify({ subject: 'customer tier discount logic' });
 
-    const result = await run({ target: 'fixture', workdir: dir, agent });
-    const report = fs.readFileSync(path.join(dir, 'morning-report.md'), 'utf8');
+test('a full pass produces a report with the gate line, the test counts and the real files', async () => {
+    const gate = {
+        status: 'OK',
+        failedConditions: [],
+        analysedAt: '2026-12-22T00:00:30+0000',
+        source: 'sonarqube-api',
+        conditions: [
+            { metricKey: 'new_reliability_rating', status: 'OK', actualValue: '1' },
+            { metricKey: 'new_coverage', status: 'OK', actualValue: '90.2' }
+        ]
+    };
+    const { base, target, workdir, agent } = workspace({ gate, agentOutput: GOOD_ANSWER });
+
+    const result = await run({ target, workdir, agent, base });
+    const report = fs.readFileSync(path.join(workdir, 'morning-report.md'), 'utf8');
 
     assert.equal(result.complete, true);
     assert.match(report, /^# Morning Report/);
+    assert.match(report, /## Quality gate/);
     assert.match(report, /SonarQube quality gate: OK/);
-    assert.match(fs.readFileSync(path.join(dir, 'night-shift.log'), 'utf8'), /report written by omega agent/);
+    assert.match(report, /new_reliability_rating 1 OK/);
+    assert.match(report, /# tests 6/);
+    assert.match(report, /# pass 6/);
+    assert.match(report, /# fail 0/);
+    assert.match(report, /src\/invoice\.js:1/);
+    assert.match(report, /Created src\/tiers\.js/);
+    assert.match(report, /Edited src\/pricing\.js/);
+    assert.match(report, /Tirion wrote the edit/);
+    assert.match(report, /Pass 101 of run-2026-12-22T00-00-00-000Z-abcd/);
+    assert.match(report, /subagent_session_abc123/);
+    // The counts and the gate verdict in the summary are the Reporter's own line,
+    // and the agent only names the code, so it cannot invent a cause or a risk.
+    assert.match(report, /customer tier discount logic written twice/);
+    assert.match(report, /The suite is 6 tests, 6 pass, 0 fail, and the SonarQube gate for main is OK\./);
+    assert.match(report, /The Checker flagged: edge cases/);
+    assert.match(report, /Start 2026-12-22T00:01:00\.000Z, end \d{4}-\d{2}-\d{2}T[\d:.]+Z, \d+(\.\d+)? s\./);
+    assert.doesNotMatch(report, /not recorded \(no sonar-gate\.json/);
+    assert.match(fs.readFileSync(path.join(workdir, 'night-shift.log'), 'utf8'), /report written by omega agent/);
 });
 
-test('reporter falls back to its own template when the agent answer is incomplete', async () => {
-    const gate = JSON.stringify({ projectStatus: { status: 'FAILED', conditions: [{ metricKey: 'new_coverage', status: 'ERROR', actualValue: '41.2', comparator: 'LT', errorThreshold: '80' }] } });
-    const { dir, agent } = setup({ gate, agentOutput: 'Summary: all good' });
+test('a pass with no gate result says so plainly and does not imply a pass', async () => {
+    const { base, target, workdir, agent } = workspace({ agentOutput: GOOD_ANSWER });
 
-    const result = await run({ target: 'fixture', workdir: dir, agent });
-    const report = fs.readFileSync(path.join(dir, 'morning-report.md'), 'utf8');
+    await run({ target, workdir, agent, base });
+    const report = fs.readFileSync(path.join(workdir, 'morning-report.md'), 'utf8');
+
+    assert.match(report, /quality gate: not recorded/);
+    assert.match(report, /No gate result was written for this pass/);
+    assert.doesNotMatch(report, /Conditions checked/);
+});
+
+test('a recorded but unreadable gate is reported, not treated as a pass', async () => {
+    const { base, target, workdir, agent } = workspace({
+        gate: { status: 'not recorded', detail: 'no sonar-gate.json in this pass' },
+        agentOutput: GOOD_ANSWER
+    });
+
+    await run({ target, workdir, agent, base });
+    const report = fs.readFileSync(path.join(workdir, 'morning-report.md'), 'utf8');
+
+    assert.match(report, /quality gate: not recorded/);
+    assert.match(report, /could not read a verdict/);
+});
+
+test('an agent answer that invents a number is thrown away', async () => {
+    const invented = JSON.stringify({ subject: 'the 19 tier branches' });
+    const { base, target, workdir, agent } = workspace({ agentOutput: invented });
+
+    const result = await run({ target, workdir, agent, base });
+    const report = fs.readFileSync(path.join(workdir, 'morning-report.md'), 'utf8');
 
     assert.equal(result.complete, false);
-    assert.match(report, /## Duplicate Blocks/);
-    assert.match(report, /src\/pricing\.js:10/);
-    assert.match(report, /SonarQube quality gate: FAILED failing: new_coverage/);
-    assert.match(fs.readFileSync(path.join(dir, 'night-shift.log'), 'utf8'), /deterministic template/);
+    assert.doesNotMatch(report, /19 tier branches/);
+    assert.match(report, /6 tests, 6 pass, 0 fail/);
+    assert.match(fs.readFileSync(path.join(workdir, 'night-shift.log'), 'utf8'), /deterministic template/);
 });
 
-test('reporter says the gate was not recorded when the pass has no scanner result', async () => {
-    const { dir, agent } = setup({ agentOutput: headings });
-    await run({ target: 'fixture', workdir: dir, agent });
+test('an agent answer that claims a gate verdict is thrown away', async () => {
+    const claimsGate = JSON.stringify({ subject: 'quality gate status logic' });
+    const { base, target, workdir, agent } = workspace({ agentOutput: claimsGate });
 
-    assert.match(fs.readFileSync(path.join(dir, 'morning-report.md'), 'utf8'), /quality gate: not recorded/);
+    const result = await run({ target, workdir, agent, base });
+
+    assert.equal(result.complete, false);
+});
+
+test('an agent subject that asserts a cause the crew cannot see is thrown away', async () => {
+    const invented = JSON.stringify({ subject: 'rounding discrepancy between the modules' });
+    const { base, target, workdir, agent } = workspace({ agentOutput: invented });
+
+    const result = await run({ target, workdir, agent, base });
+    const report = fs.readFileSync(path.join(workdir, 'morning-report.md'), 'utf8');
+
+    assert.equal(result.complete, false);
+    assert.doesNotMatch(report, /discrepancy/);
+    assert.match(report, /discount ladder written twice/);
+});
+
+test('a pass that hit a quota limit records it instead of a clean night', async () => {
+    const { base, target, workdir, agent } = workspace({
+        agentOutput: GOOD_ANSWER,
+        quota: { detectedAt: '2026-12-22T00:05:00.000Z', source: 'fixer/tirion', retryAfterMs: 1800000 }
+    });
+
+    await run({ target, workdir, agent, base });
+    const report = fs.readFileSync(path.join(workdir, 'morning-report.md'), 'utf8');
+
+    assert.match(report, /hit a quota limit during fixer\/tirion/);
+    assert.match(report, /waited 30 minutes/);
+    assert.doesNotMatch(report, /Nothing failed, timed out or was skipped/);
+});
+
+test('diffAgainstBase names created and edited files with line counts', () => {
+    const { base, target } = workspace();
+    const change = diffAgainstBase(target, base);
+
+    assert.equal(change.available, true);
+    assert.deepEqual(change.created.map(file => file.path), ['src/tiers.js']);
+    assert.equal(change.created[0].lines, 4);
+    assert.deepEqual(change.modified.map(file => file.path).sort(), ['src/invoice.js', 'src/pricing.js']);
+    assert.equal(change.modified[0].added, 1);
+    assert.equal(change.modified[0].removed, 8);
+});
+
+test('testCounts reads the runner summary and ignores everything else', () => {
+    const counts = testCounts('# tests 6\n# pass 6\n# fail 0\n# duration_ms 12.5\nok 1 - a test\n');
+    assert.deepEqual(counts.lines, ['# tests 6', '# pass 6', '# fail 0']);
+    assert.equal(counts.tests, 6);
+    assert.equal(counts.fail, 0);
 });
