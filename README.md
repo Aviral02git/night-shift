@@ -21,7 +21,7 @@ node --env-file=.env crew/main.js --target ./workload/base-fixture   # one night
 Scout scans the target with a deterministic duplicate finder, then runs as an Omega agent to pick which block the crew should fix first and why.
 Fixer hands a narrow, one-file task to Tirion through `omega subagent run`, so the code is authored by the build tool rather than by the crew.
 Checker runs the suite itself and then runs as an Omega agent to review the captured output, state a verdict and list the risks it sees. A red suite stays red: the agent cannot overrule the run.
-Reporter runs as an Omega agent and writes the morning report from the recorded findings, test counts and fixer status.
+Reporter runs as an Omega agent and writes the morning report from the recorded findings, test counts and fixer status, then turns the same facts into a digest and a one-page dashboard.
 
 ## Unattended night run
 ```bash
@@ -83,6 +83,36 @@ pass, its first failed pass and its summary:
 That run was not paced: every completed pass landed in the first forty minutes, and after that it kept
 attempting passes it could not complete for the rest of the window. Eleven of its 54 finished in under a
 second, on queue copies an earlier run had already fixed, so 43 of them did real work.
+
+## Report formats
+A pass leaves four things in its own directory, all built from the same recorded facts, so the digest and
+the dashboard cannot say something the report does not.
+
+| File | What it is |
+| --- | --- |
+| `morning-report.md` | the full report: summary, what was found, what changed, tests, gate, what a human should check, what failed |
+| `digest.txt`, `digest.html` | a short message for reading away from the repo: what changed, tests, gate, what failed, links, and the patch itself |
+| `dashboard.html` | one static page: per-pass status for the night, what each pass changed, test and gate results |
+| `delivery.json` | what was sent where, and what could not be sent |
+
+Mail it with any SMTP host you already have, with no service account and no dependency:
+
+```bash
+CREW_SMTP_URL=smtp://user:password@smtp.example.com:587   # or SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS
+CREW_DIGEST_FROM=crew@example.com
+CREW_DIGEST_TO=you@example.com
+```
+
+A chat message goes to a webhook you already have: `CREW_SLACK_WEBHOOK_URL` or `CREW_DISCORD_WEBHOOK_URL`.
+With no mail or webhook settings, nothing is sent and the files are simply written.
+
+A night run writes one dashboard and one digest for the whole night into `runs/<run>/`, and sends that one
+summary rather than a message per pass; the per-pass digests stay on disk. Rebuild a night's pages from its
+pass directories with `node crew/dashboard.mjs runs/<run>`. `CREW_DIGEST_SEND=0` turns sending off.
+
+The crew does not commit, so there is no diff to link to: the digest carries the patch, marked as the
+working tree rather than a commit. A step that failed, a pass that timed out and a gate that could not be
+read all appear in every format, and `CREW_REPO_URL` points the links at a fork.
 
 ## The pull-the-plug test
 Start a shift, kill the process mid-step, start it again. The crew resumes from its last saved

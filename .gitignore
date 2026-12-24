@@ -4,6 +4,7 @@ runs/*.json
 !runs/README.md
 runs/queue/
 runs/pass-*/
+runs/run-*/
 runs/test*/
 .omega/
 coverage/

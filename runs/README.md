@@ -19,3 +19,10 @@ directory, and those per-pass directories are not committed.
 
 Before this copy the file held the report from pass 101 of the 21 December run, and before that the
 report from a controlled pipeline check rather than from a real night.
+
+## digest.html, digest.txt and dashboard.html
+
+Each pass directory also holds the digest and the one-page dashboard the Reporter wrote from the same
+files as `morning-report.md`, and `delivery.json` says whether the digest was mailed or posted and what
+the host answered. A run directory (`runs/run-.../`) holds one `dashboard.html` and one `digest.html` for
+the whole night, written when the night run ends.
