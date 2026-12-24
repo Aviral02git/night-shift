@@ -196,15 +196,37 @@ async function withWatchdog(startPass, passTimeoutMs) {
 }
 
 const invokedDirectly = process.argv[1] && process.argv[1].endsWith('run-night.mjs');
+// A value typed on the command line becomes a directory name here, so it is checked
+// before it is used: a run id is a plain name and a queue path has no parent hop.
+export const RUN_ID = /^run-[A-Za-z0-9._-]{1,80}$/;
+
+export function safeRelativeDir(value) {
+    const text = String(value === undefined || value === null ? '' : value);
+    const parts = text.split(/[\\/]+/);
+    if (!text || text.startsWith('/') || parts.includes('..')) return null;
+    return text;
+}
+
 if (invokedDirectly) {
     const args = process.argv.slice(2);
     const opts = { hours: 6, queue: 'runs/queue', pauseSeconds: 5 };
+    const reject = message => {
+        process.stderr.write(`${message}\n`);
+        process.exit(1);
+    };
     for (let i = 0; i < args.length; i++) {
         if (args[i] === '--hours' && args[i + 1]) opts.hours = Number(args[++i]);
-        else if (args[i] === '--queue' && args[i + 1]) opts.queue = args[++i];
-        else if (args[i] === '--pause-seconds' && args[i + 1]) opts.pauseSeconds = Number(args[++i]);
+        else if (args[i] === '--queue' && args[i + 1]) {
+            const queue = safeRelativeDir(args[++i]);
+            if (!queue) reject('--queue must be a relative path inside this directory');
+            opts.queue = queue;
+        } else if (args[i] === '--pause-seconds' && args[i + 1]) opts.pauseSeconds = Number(args[++i]);
         else if (args[i] === '--min-interval' && args[i + 1]) opts.minIntervalSeconds = Number(args[++i]);
-        else if (args[i] === '--run-id' && args[i + 1]) opts.runId = args[++i];
+        else if (args[i] === '--run-id' && args[i + 1]) {
+            const runId = args[++i];
+            if (!RUN_ID.test(runId)) reject('--run-id must look like run-<name>');
+            opts.runId = runId;
+        }
     }
     runNight(opts).catch(err => {
         console.error(err);
