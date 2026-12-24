@@ -5,6 +5,7 @@ import { createTarget } from './workload.mjs';
 import { logLine } from './lib/state.mjs';
 import { readQuota, isQuotaText, recordQuota } from './lib/quota.mjs';
 import { omegaBin, tirionBin, toolEnv } from './lib/omega.mjs';
+import { finishNight } from './lib/deliver.mjs';
 
 // Unattended night run: keeps handing the crew fresh targets until the deadline,
 // one checkpointed pass at a time, and appends every outcome to runs/night-shift.log.
@@ -36,7 +37,13 @@ export function defaultRunPass({ target, workdir, timeoutMs = PASS_TIMEOUT_MS, c
         cwd,
         detached: true,
         stdio: ['ignore', fd, fd],
-        env: toolEnv({ OMEGA_BIN: omegaBin(), TIRION_BIN: tirionBin() })
+        // A pass writes its digest but does not mail it: the night sends one summary
+        // at the end, so a six-hour run does not send a hundred messages.
+        env: toolEnv({
+            OMEGA_BIN: omegaBin(),
+            TIRION_BIN: tirionBin(),
+            CREW_DIGEST_SEND: process.env.CREW_DIGEST_SEND || '0'
+        })
     });
     fs.closeSync(fd);
 
@@ -72,7 +79,8 @@ export async function runNight({
     now = () => Date.now(),
     runPass = defaultRunPass,
     sleep = sleepSeconds,
-    makeTarget = createTarget
+    makeTarget = createTarget,
+    finish = finishNight
 }) {
     const deadline = now() + hours * 3600 * 1000;
     fs.mkdirSync(queue, { recursive: true });
@@ -148,7 +156,16 @@ export async function runNight({
     }
 
     logLine('runs', 'night', `night run finished passes=${pass - 1} ok=${ok} failed=${failed} timed_out=${timedOut} quota_waits=${quotaWaits} run=${runId}`);
-    return { passes: pass - 1, ok, failed, timedOut, quotaWaits, runId };
+
+    // One dashboard and one digest for the night. A report that cannot be written is
+    // logged and does not fail the run: the pass logs are already on disk.
+    let report = null;
+    try {
+        report = await finish({ runDir: path.join('runs', runId), env: process.env, log: message => logLine('runs', 'night', message) });
+    } catch (err) {
+        logLine('runs', 'night', `night report failed: ${err.message}`);
+    }
+    return { passes: pass - 1, ok, failed, timedOut, quotaWaits, runId, report };
 }
 
 // Stages record a quota error themselves; this is the backstop for a stage that

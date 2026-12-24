@@ -180,6 +180,55 @@ test('a pass that hit a quota limit records it instead of a clean night', async 
     assert.doesNotMatch(report, /Nothing failed, timed out or was skipped/);
 });
 
+test('a pass writes the digest and the dashboard beside the report and names them', async () => {
+    const gate = { status: 'OK', failedConditions: [], conditions: [], source: 'sonarqube-api' };
+    const { base, target, workdir, agent } = workspace({ gate, agentOutput: GOOD_ANSWER });
+
+    await run({ target, workdir, agent, base, env: {} });
+    const report = fs.readFileSync(path.join(workdir, 'morning-report.md'), 'utf8');
+
+    for (const name of ['digest.html', 'digest.txt', 'dashboard.html']) {
+        assert.ok(fs.existsSync(path.join(workdir, name)), `${name} was written`);
+    }
+    assert.match(report, /## Report formats/);
+    assert.match(report, /digest saved as digest\.html \(no mail settings/);
+    assert.match(report, /This pass directory holds `digest\.html`, `digest\.txt` and `dashboard\.html`/);
+    // The digest carries the same numbers as the report, because both read one set
+    // of facts.
+    const digest = fs.readFileSync(path.join(workdir, 'digest.txt'), 'utf8');
+    assert.match(digest, /Tests: 6 tests, 6 pass, 0 fail/);
+    assert.match(digest, /Quality gate: OK/);
+    assert.match(digest, /Created src\/tiers\.js/);
+    assert.match(fs.readFileSync(path.join(workdir, 'night-shift.log'), 'utf8'), /report formats: digest saved as digest\.html/);
+});
+
+test('a failed delivery is written into the report and does not stop it', async () => {
+    const { base, target, workdir, agent } = workspace({ agentOutput: GOOD_ANSWER });
+    const deliver = async () => {
+        throw new Error('mail host is down');
+    };
+
+    const result = await run({ target, workdir, agent, base, env: {}, deliver });
+    const report = fs.readFileSync(path.join(workdir, 'morning-report.md'), 'utf8');
+
+    assert.equal(result.complete, true);
+    assert.match(report, /## Report formats/);
+    assert.match(report, /digest mail failed: mail host is down/);
+    assert.match(fs.readFileSync(path.join(workdir, 'night-shift.log'), 'utf8'), /report delivery failed: mail host is down/);
+});
+
+test('a blocked pass still leaves a digest that says it was blocked', async () => {
+    const gate = { status: 'ERROR', failedConditions: ['new_coverage: 61.0 (needs 80)'], conditions: [] };
+    const { base, target, workdir, agent } = workspace({ gate, agentOutput: GOOD_ANSWER });
+
+    await run({ target, workdir, agent, base, env: {} });
+    const digest = fs.readFileSync(path.join(workdir, 'digest.txt'), 'utf8');
+    const dashboard = fs.readFileSync(path.join(workdir, 'dashboard.html'), 'utf8');
+
+    assert.match(digest, /Quality gate: ERROR failing: new_coverage/);
+    assert.match(dashboard, /blocked/);
+});
+
 test('diffAgainstBase names created and edited files with line counts', () => {
     const { base, target } = workspace();
     const change = diffAgainstBase(target, base);
@@ -190,6 +239,9 @@ test('diffAgainstBase names created and edited files with line counts', () => {
     assert.deepEqual(change.modified.map(file => file.path).sort(), ['src/invoice.js', 'src/pricing.js']);
     assert.equal(change.modified[0].added, 1);
     assert.equal(change.modified[0].removed, 8);
+    // Each changed file carries its own patch, so the digest can show the diff.
+    assert.match(change.created[0].patch, /^\+\+\+ b\/src\/tiers\.js$/m);
+    assert.match(change.modified[0].patch, /^--- a\/src\/(invoice|pricing)\.js$/m);
 });
 
 test('testCounts reads the runner summary and ignores everything else', () => {

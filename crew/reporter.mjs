@@ -4,6 +4,8 @@ import { runOmegaAgent } from './lib/omega.mjs';
 import { resolveGate, gateLine } from './lib/gate.mjs';
 import { logLine } from './lib/state.mjs';
 import { BASE_FIXTURE } from './workload.mjs';
+import { unifiedDiff } from './lib/diff.mjs';
+import { deliverReport, deliveryLines, deliverySummary } from './lib/deliver.mjs';
 
 // The Reporter writes the morning report from the files this pass recorded, and
 // from nothing else. Every number, path and verdict in the report is copied out of
@@ -22,6 +24,7 @@ export const HEADINGS = [
     '## Quality gate',
     '## What a human still has to check',
     '## What went wrong or was skipped',
+    '## Report formats',
     '## Pass record'
 ];
 
@@ -103,11 +106,13 @@ export function diffAgainstBase(target, base = BASE_FIXTURE) {
     for (const rel of [...targetFiles].sort()) {
         const after = readIfExists(path.join(target, rel));
         if (!baseFiles.has(rel)) {
-            result.created.push({ path: rel, lines: lineCount(after) });
+            result.created.push({ path: rel, lines: lineCount(after), patch: unifiedDiff('', after, { path: rel }) });
             continue;
         }
         const before = readIfExists(path.join(base, rel));
-        if (before !== after) result.modified.push({ path: rel, ...lineDiff(before, after) });
+        if (before !== after) {
+            result.modified.push({ path: rel, ...lineDiff(before, after), patch: unifiedDiff(before, after, { path: rel }) });
+        }
     }
     for (const rel of [...baseFiles].sort()) {
         if (!targetFiles.has(rel)) result.deleted.push({ path: rel });
@@ -237,7 +242,7 @@ function gateSection(gate, { workdir, env, projectKey, branch }) {
     return lines;
 }
 
-export async function run({ target, workdir, agent = runOmegaAgent, env = process.env, base = BASE_FIXTURE }) {
+export async function run({ target, workdir, agent = runOmegaAgent, env = process.env, base = BASE_FIXTURE, deliver = deliverReport }) {
     const findings = readJson(path.join(workdir, 'findings.json')) || {};
     const fixer = readJson(path.join(workdir, 'fixer-result.json')) || {};
     const quota = readJson(path.join(workdir, 'quota.json'));
@@ -319,11 +324,62 @@ export async function run({ target, workdir, agent = runOmegaAgent, env = proces
         : `The suite is ${counts.tests} tests, ${counts.pass} pass, ${counts.fail} fail, and the SonarQube gate for ${branch} is ${gate.status}.`;
     const summary = `${block ? `Found one duplicated block of ${block.lineCount} lines at ${sites.join(' and ')}: ${subjectUsed} written twice, so a fix in one file leaves the other behind. The crew moved it into ${created.map(file => file.path).join(', ') || 'a shared module'} and updated ${modified.map(file => file.path).join(' and ') || 'the callers'}.` : fallbackSummary} ${closing}`;
     const checks = [...fallbackChecks];
+    const trouble = troubleLines(times.text);
+    const checkerVerdict = /VERDICT:\s*(\w+)/i.exec(readIfExists(path.join(workdir, 'checker-agent.txt')));
     const checkerRisks = /RISKS:\s*(.+)/i.exec(readIfExists(path.join(workdir, 'checker-agent.txt')));
     if (checkerRisks && !/^none\b/i.test(checkerRisks[1].trim())) {
         checks.push(`The Checker flagged: ${checkerRisks[1].trim()}`);
     }
     const checksUsed = checks.slice(0, 5);
+
+    // The facts every report format renders, so the digest, the dashboard and the
+    // chat message cannot disagree with the report: all four read this one object.
+    const steps = [...(state.completed || [])];
+    const blockedByGate = gate.status === 'ERROR';
+    const blockedByTests = counts.fail !== null && counts.fail > 0;
+    const status = blockedByGate || blockedByTests ? 'blocked' : 'done';
+    const statusReason = blockedByGate
+        ? `quality gate failed${Array.isArray(gate.failedConditions) && gate.failedConditions.length ? `: ${gate.failedConditions.join('; ')}` : ''}`
+        : blockedByTests
+            ? `the test suite failed (${counts.fail} failing)`
+            : null;
+    const startedAt = times.start;
+    const passFacts = {
+        run: identity.run,
+        pass: identity.pass,
+        startedAt,
+        durationSeconds: startedAt ? Math.round((Date.now() - Date.parse(startedAt)) / 100) / 10 : null,
+        summary,
+        status,
+        statusReason,
+        steps: Object.fromEntries(['scout', 'fixer', 'checker', 'reporter']
+            .map(step => [step, steps.includes(step) || step === 'reporter' ? 'done' : 'not reached'])),
+        block: block ? { lineCount: block.lineCount, sites, subject: subjectUsed } : null,
+        change,
+        tests: counts,
+        checker: { verdict: checkerVerdict ? checkerVerdict[1].toLowerCase() : null, risks: checkerRisks ? [checkerRisks[1].trim()] : [] },
+        gate: { ...gate, projectKey, branch },
+        checks: checksUsed,
+        trouble,
+        quota,
+        fixer: {
+            workerStatus: fixer.workerStatus || fixer.status || null,
+            sessionId: fixer.sessionId || null,
+            headBefore: fixer.headBefore || null,
+            headAfter: fixer.headAfter || null
+        },
+        links: {}
+    };
+
+    let delivery;
+    try {
+        delivery = await deliver({ facts: passFacts, workdir, env });
+    } catch (err) {
+        // A delivery problem is reported in the morning report; it never stops the
+        // report from being written.
+        delivery = { digest: { html: path.join(workdir, 'digest.html') }, webhooks: [], mail: { status: 'failed', error: err.message } };
+        logLine(workdir, 'reporter', `report delivery failed: ${err.message}`);
+    }
 
     const lines = ['# Morning Report', '', '## Summary', summary, ''];
 
@@ -360,7 +416,6 @@ export async function run({ target, workdir, agent = runOmegaAgent, env = proces
     lines.push('```');
     lines.push(counts.lines.length ? counts.lines.join('\n') : 'No test output recorded in this pass.');
     lines.push('```');
-    const checkerVerdict = /VERDICT:\s*(\w+)/i.exec(readIfExists(path.join(workdir, 'checker-agent.txt')));
     if (checkerVerdict) {
         lines.push('', `The Checker's verdict on the suite was ${checkerVerdict[1].toLowerCase()}.`);
     }
@@ -375,7 +430,6 @@ export async function run({ target, workdir, agent = runOmegaAgent, env = proces
     lines.push('');
 
     lines.push('## What went wrong or was skipped', '');
-    const trouble = troubleLines(times.text);
     if (quota) {
         const wait = quota.retryAfterMs ? `${Math.round(quota.retryAfterMs / 60000)} minutes` : 'an unknown wait';
         lines.push(`- The provider hit a quota limit during ${quota.source} at ${quota.detectedAt}, so the night waited ${wait} before the next pass.`);
@@ -386,9 +440,13 @@ export async function run({ target, workdir, agent = runOmegaAgent, env = proces
     }
     lines.push('');
 
+    lines.push('## Report formats', '');
+    for (const line of deliveryLines(delivery)) lines.push(`- ${line}`);
+    lines.push('- This pass directory holds `digest.html`, `digest.txt` and `dashboard.html`: the digest carries the diff, and the dashboard opens from disk with no server.');
+    lines.push('');
+
     lines.push('## Pass record', '');
     lines.push(`- Pass ${identity.pass ? identity.pass.replace('pass-', '') : 'number not recorded'}${identity.run ? ` of ${identity.run}` : ''}.`);
-    const steps = [...(state.completed || [])];
     if (!steps.includes('reporter')) steps.push('reporter (writing this report)');
     lines.push(`- Steps completed: ${steps.join(', ') || 'none recorded'}.`);
     if (times.start) {
@@ -411,5 +469,6 @@ export async function run({ target, workdir, agent = runOmegaAgent, env = proces
     fs.mkdirSync(workdir, { recursive: true });
     fs.writeFileSync(path.join(workdir, 'morning-report.md'), report, 'utf8');
     logLine(workdir, 'reporter', `report written by ${usedAgent ? 'omega agent' : 'deterministic template'}; ${gateText}`);
+    logLine(workdir, 'reporter', `report formats: ${deliverySummary(delivery)}`);
     return { complete: usedAgent, report };
 }
