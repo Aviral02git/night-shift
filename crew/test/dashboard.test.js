@@ -59,6 +59,26 @@ test('a pass whose reporter ran but whose checkpoint missed it is flagged, not f
     assert.equal(row.steps.reporter, 'not reached');
 });
 
+test('a worker that moved HEAD is called out on the row', () => {
+    const { workdir } = passDir();
+    fs.writeFileSync(path.join(workdir, 'fixer-result.json'), JSON.stringify({ headBefore: 'a243051', headAfter: 'b4758e1' }), 'utf8');
+    const row = collectPassRow(workdir);
+    assert.ok(row.changed.includes('the worker moved HEAD (see the log)'));
+});
+
+test('a pass that finished with a failure in its log is marked, not hidden', () => {
+    const { workdir } = passDir({
+        log: [
+            '2026-12-24T06:40:12.104Z scout 1 duplicate blocks',
+            '2026-12-24T06:41:02.447Z checker orchestrator-exit=0 agent=pass agreement=MISMATCH',
+            '2026-12-24T06:41:30.004Z reporter report written by omega agent'
+        ]
+    });
+    const row = collectPassRow(workdir);
+    assert.equal(row.status, 'done with a warning');
+    assert.match(row.reason, /MISMATCH/);
+});
+
 test('the change list comes from the facts the reporter recorded', () => {
     const { workdir } = passDir({
         facts: { change: { available: true, created: [{ path: 'src/tiers.js', lines: 13 }], modified: [{ path: 'src/pricing.js', added: 2, removed: 10 }], deleted: [] } }

@@ -146,6 +146,28 @@ test('the repository link can be pointed at a fork', async () => {
     assert.equal(results.digest.html, path.join(dir, 'digest.html'));
 });
 
+test('a night sends its one summary to the webhook it was given', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-night-hook-'));
+    const runDir = path.join(root, 'run-hook');
+    fs.mkdirSync(path.join(runDir, 'pass-001'), { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'pass-001', 'state.json'), JSON.stringify({ completed: ['scout', 'fixer', 'checker', 'reporter'] }), 'utf8');
+    let posted = null;
+    const fetchImpl = async (url, options) => {
+        posted = JSON.parse(options.body);
+        return { ok: true, status: 200, text: async () => 'ok' };
+    };
+
+    const results = await finishNight({
+        runDir,
+        env: { CREW_DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc' },
+        fetchImpl,
+        log: () => {}
+    });
+
+    assert.equal(results.webhooks[0].status, 'posted');
+    assert.match(posted.content, /1 passes attempted, 1 completed, 0 failed/);
+});
+
 test('a night ends with one dashboard and one digest for all its passes', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-night-report-'));
     const runDir = path.join(root, 'run-abc');

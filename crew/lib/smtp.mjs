@@ -211,7 +211,11 @@ export function capabilitiesFromReply(reply) {
     for (const line of (reply && reply.lines) || []) {
         const text = line.slice(4).trim().toUpperCase();
         if (!text) continue;
-        caps.add(text.split(' ')[0]);
+        const parts = text.split(/\s+/);
+        caps.add(parts[0]);
+        // "250 AUTH PLAIN LOGIN" lists the login mechanisms after the keyword; a host
+        // that offers only LOGIN has to be read as LOGIN, not as "some auth".
+        if (parts[0] === 'AUTH') for (const mechanism of parts.slice(1)) caps.add(mechanism);
     }
     return caps;
 }

@@ -88,6 +88,15 @@ test('a webhook that cannot be reached is a failure, not an exception', async ()
     assert.match(result.error, /ENOTFOUND/);
 });
 
+test('a webhook url that cannot be parsed is still reported by name', async () => {
+    const results = await postNotifications({
+        targets: [{ name: 'slack', url: 'not a url' }],
+        body: 'night',
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => 'ok' })
+    });
+    assert.equal(results[0].host, 'unparseable webhook url');
+});
+
 test('every target is tried even when the first one fails', async () => {
     const seen = [];
     const fetchImpl = async (url) => {

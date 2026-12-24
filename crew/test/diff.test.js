@@ -31,6 +31,15 @@ test('diffOps keeps the order of a removal before an addition', () => {
     assert.deepEqual(ops.map(op => op.type), [' ', '-', '+']);
 });
 
+test('a file too large for the table is reported as removed then added', () => {
+    const big = Array.from({ length: 2001 }, (_, index) => `line ${index}`).join('\n');
+    const other = Array.from({ length: 2001 }, (_, index) => `other ${index}`).join('\n');
+    const ops = diffOps(big, other);
+    assert.equal(ops.length, 4002);
+    assert.ok(ops.slice(0, 2001).every(op => op.type === '-'));
+    assert.ok(ops.slice(2001).every(op => op.type === '+'));
+});
+
 test('a patch longer than the ceiling says it was cut', () => {
     const big = Array.from({ length: 300 }, (_, index) => `line ${index}`).join('\n');
     const cut = passPatch({ created: [{ path: 'src/big.js', lines: 300, patch: unifiedDiff('', big, { path: 'src/big.js' }) }] }, { maxLines: 20 });
